@@ -1,0 +1,50 @@
+/* The intro and the What's new film: a short film shot on ink. Letterbox bars open, a hairline draws, serif titles rise
+   letter by letter, a cluttered desktop is swept clean by one emerald line, and a storage ring fills. Transform and
+   opacity only; nothing loops. */
+html,body{height:100%;margin:0;overflow:hidden;background:transparent;-webkit-user-select:none;user-select:none}
+.film{position:fixed;inset:0;border-radius:22px;overflow:hidden;background:#0d0c0a;color:#f2eee5;box-shadow:inset 0 0 0 1px rgba(242,238,229,.1);--acc:#5fae8f;
+  --m-card:#151411;--m-fg:#f2eee5;--m-fg2:#aba495;--m-fg3:#857e71;--m-line:rgba(242,238,229,.1);--m-line2:rgba(242,238,229,.2);--m-solid:#f2eee5;--m-on-solid:#0d0c0a;--m-tint:rgba(242,238,229,.07)}
+.bar{position:absolute;left:0;right:0;height:50%;background:#000;z-index:20;pointer-events:none}
+.bar.t{top:0;transform-origin:50% 0}.bar.b{bottom:0;transform-origin:50% 100%}
+.fold-h{position:absolute;left:18%;right:18%;top:calc(50% - .5px);height:1px;background:var(--acc);z-index:21;opacity:0;transform:scaleX(0);pointer-events:none}
+.hair{position:absolute;left:12%;right:12%;top:58%;height:1px;background:rgba(242,238,229,.35);transform:scaleX(0);transform-origin:50% 50%}
+.eyebrow{position:absolute;left:0;right:0;top:20%;text-align:center;font:600 11px/1 var(--m-font);letter-spacing:.32em;text-transform:uppercase;color:var(--acc);opacity:0}
+.title{position:absolute;left:0;right:0;top:27%;text-align:center;font:400 124px/1 var(--m-serif);letter-spacing:-.02em;white-space:nowrap}
+.title span{display:inline-block;opacity:0;transform:translateY(40px)}
+.title em{font-style:italic;color:var(--acc)}
+.sub{position:absolute;left:0;right:0;top:calc(27% + 138px);text-align:center;font:400 22px/1.3 var(--m-serif);font-style:italic;color:#aba495;opacity:0}
+/* the cluttered desktop that gets swept clean */
+.desk{position:absolute;left:10%;right:10%;top:14%;bottom:24%;border-radius:18px;box-shadow:inset 0 0 0 1px rgba(242,238,229,.08);opacity:0}
+.fi{position:absolute;width:54px;height:66px;opacity:0}
+.fi i{position:absolute;inset:0;border-radius:7px;background:#e4ded2;box-shadow:0 8px 20px -10px rgba(0,0,0,.8)}
+.fi i::after{content:"";position:absolute;left:9px;right:9px;bottom:11px;height:8px;border-radius:2px;background:var(--c,#857e71)}
+.fi b{position:absolute;left:-14px;right:-14px;top:72px;text-align:center;font:500 10px/1.2 var(--m-font);color:#aba495;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sweep{position:absolute;top:10%;bottom:20%;left:0;width:2px;background:var(--acc);opacity:0;transform-origin:50% 50%}
+.freed{position:absolute;left:0;right:0;top:30%;text-align:center;opacity:0}
+.freed .n{font:400 140px/.9 var(--m-serif);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.freed .n em{font-style:italic;color:var(--acc)}
+.freed small{display:block;margin-top:16px;font:600 11px/1 var(--m-font);letter-spacing:.3em;text-transform:uppercase;color:#aba495}
+.cards{position:absolute;left:8%;right:8%;top:25%;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{padding:20px 20px 22px;border-radius:18px;background:#151411;box-shadow:inset 0 0 0 1px rgba(242,238,229,.1);opacity:0}
+.card svg.i{width:22px;height:22px;color:var(--acc)}
+.card h4{margin:14px 0 6px;font:400 26px/1.05 var(--m-serif)} .card p{margin:0;color:#aba495;font-size:13px;line-height:1.5}
+.safe{position:absolute;left:0;right:0;top:15%;text-align:center;opacity:0}
+.safe span{display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;background:rgba(95,174,143,.14);color:var(--acc);font:600 12px/1 var(--m-font)}
+.safe svg.i{width:14px;height:14px}
+.tut{position:absolute;left:0;right:0;top:22%;text-align:center;opacity:0}
+.tut .n{font:600 11px/1 var(--m-font);letter-spacing:.28em;text-transform:uppercase;color:var(--acc)}
+.tut h2{margin:14px 0 8px;font:400 56px/1.05 var(--m-serif)} .tut p{margin:0 auto;max-width:540px;color:#aba495;font-size:14.5px;line-height:1.55}
+.ctl{position:absolute;left:24px;right:24px;bottom:22px;display:flex;justify-content:space-between;align-items:center;z-index:30}
+.ctl .btn{color:#f2eee5;background:transparent;box-shadow:inset 0 0 0 1px rgba(242,238,229,.25);--flow:#f2eee5;--flow-fg:#0d0c0a}
+.ctl .btn.pri{background:#f2eee5;color:#0d0c0a;box-shadow:none;--flow:#1f6b52;--flow-fg:#fff}
+.dots{display:flex;gap:6px}.dots i{width:6px;height:6px;border-radius:3px;background:rgba(242,238,229,.25);transition:transform .4s var(--m-ease),background-color .3s}
+.dots i.on{background:#f2eee5;transform:scaleX(2.4)}
+.hidden{display:none!important}
+/* What's new */
+.ver{position:absolute;left:7%;top:18%;font:400 180px/.9 var(--m-serif);letter-spacing:-.04em;opacity:0}
+.ver small{display:block;margin-top:14px;font:600 11px/1 var(--m-font);letter-spacing:.32em;text-transform:uppercase;color:var(--acc)}
+.list{position:absolute;right:6%;top:13%;width:52%;display:flex;flex-direction:column;gap:9px;margin:0;padding:0;list-style:none}
+.list li{display:flex;gap:14px;align-items:flex-start;padding:13px 16px;border-radius:14px;background:#151411;box-shadow:inset 0 0 0 1px rgba(242,238,229,.08);opacity:0}
+.list li svg.i{width:19px;height:19px;color:var(--acc);margin-top:1px}
+.list li span{font-size:13.5px;line-height:1.45;color:#e8e3d8}
+@media (prefers-reduced-motion:reduce){.title span,.sub,.eyebrow,.card,.list li,.ver,.safe,.tut,.desk,.freed{opacity:1!important;transform:none!important}.bar{display:none}.hair{transform:none}}

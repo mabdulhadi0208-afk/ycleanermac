@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>yCleaner</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'">
+<link rel="stylesheet" href="maison.css"><link rel="stylesheet" href="app.css">
+<script src="uisounds.js"></script><script src="flow.js"></script><script src="spring.js"></script><script src="format.js"></script>
+</head><body>
+<div class="app">
+  <div class="drag"></div>
+  <aside>
+    <div class="brand"><img src="../build/icon.png" alt=""><div><b class="serif">yCleaner</b><small id="ver">for your Mac</small></div></div>
+    <nav id="nav"><i class="ind" id="ind"></i></nav>
+    <div class="foot" id="foot"></div>
+  </aside>
+  <main id="main">
+    <!-- Clean: the home -->
+    <section class="page" id="p-home">
+      <div class="hero">
+        <div class="ringwrap">
+          <div class="ring" id="ring">
+            <i class="track"></i>
+            <div class="half r"><div class="arc" id="arcR"><svg viewBox="0 0 300 300"><path d="M150 14 A136 136 0 0 0 150 286"/></svg></div></div>
+            <div class="half l"><div class="arc" id="arcL"><svg viewBox="0 0 300 300"><path d="M150 286 A136 136 0 0 0 150 14"/></svg></div></div>
+            <div class="mid"><div class="big serif" id="usedN">0</div><div class="of" id="usedOf">used</div></div>
+          </div>
+          <div class="legend"><span><i class="k used"></i><b id="lgUsed"></b> used</span><span><i class="k"></i><b id="lgFree"></b> free</span></div>
+        </div>
+        <div class="pitch">
+          <div class="eyebrow" id="hello">Good day</div>
+          <h1 class="serif" id="homeH">Your Mac, <em>calmer.</em></h1>
+          <p class="lede" id="homeL">yCleaner finds what is safe to clean, hides what you do not need to see, and keeps every change undoable. Everything goes to the Trash first.</p>
+          <div class="cta"><button class="btn pri flow big" id="scanAll">Scan my Mac</button><button class="btn flow" id="goTidy">Tidy the look</button></div>
+          <div class="homeprog" id="homeProg"><div class="bar"><i id="homeBar"></i></div><span id="homeTxt"></span></div>
+        </div>
+      </div>
+      <div class="tiles" id="tiles"></div>
+    </section>
+
+    <!-- Smart Clean -->
+    <section class="page" id="p-smart">
+      <header class="ph"><div><div class="eyebrow">Smart Clean</div><h1 class="serif">Safe junk, <em>gone.</em></h1><p class="lede">Caches, logs, leftovers and old installers. Tick what goes; it all moves to the Trash, so you can put anything back.</p></div>
+        <div class="acts"><button class="btn flow" id="jCancel" hidden>Cancel</button><button class="btn pri flow" id="jScan">Scan</button></div></header>
+      <div class="fda" id="fda" hidden></div>
+      <div class="prog" id="jProg" hidden><div class="bar"><i id="jBar"></i></div><div class="pt"><span id="jNow">Looking</span><b id="jSize"></b></div></div>
+      <div class="empty" id="jEmpty"><div class="glyph" data-i="sweep"></div><h3 class="serif">Nothing scanned yet</h3><p>Scan takes about a minute on most Macs. Nothing is cleaned until you say so.</p></div>
+      <div class="done" id="jDone" hidden></div>
+      <div class="cats" id="cats"></div>
+      <div class="dock" id="jDock" hidden><div class="sel"><span>Selected</span><b class="serif" id="jSel">0</b></div><div class="grow"></div><button class="btn flow" id="jEmptyTrash">Empty Trash...</button><button class="btn pri flow" id="jClean">Clean</button></div>
+    </section>
+
+    <!-- Space Lens -->
+    <section class="page" id="p-lens">
+      <header class="ph"><div><div class="eyebrow">Space Lens</div><h1 class="serif">Where the space <em>went.</em></h1><p class="lede">The biggest folders and files in your home. Open a folder to look inside; reveal anything in Finder or move it to the Trash.</p></div>
+        <div class="acts"><div class="seg" id="lView"><button class="flow sel" data-v="list">List</button><button class="flow" data-v="map">Map</button></div><button class="btn flow" id="lCancel" hidden>Cancel</button><button class="btn pri flow" id="lScan">Scan home</button></div></header>
+      <div class="crumbs" id="crumbs"></div>
+      <div class="prog" id="lProg" hidden><div class="bar"><i id="lBar"></i></div><div class="pt"><span id="lNow">Looking</span><b id="lSize"></b></div></div>
+      <div class="empty" id="lEmpty"><div class="glyph" data-i="lens"></div><h3 class="serif">See your space</h3><p>A fast scan of your home folder. You can stop it at any time.</p></div>
+      <div class="lens" id="lens" hidden>
+        <div class="lmain"><div class="lrows" id="lRows"></div><div class="tmap" id="tmap" hidden></div></div>
+        <div class="lside"><h4>Largest files</h4><div id="lTop"></div><h4>Large and old <small>over 500 MB, not opened in 6 months</small></h4><div id="lOld"></div></div>
+      </div>
+    </section>
+
+    <!-- Duplicates -->
+    <section class="page" id="p-dupes">
+      <header class="ph"><div><div class="eyebrow">Duplicates</div><h1 class="serif">One of each is <em>plenty.</em></h1><p class="lede">Identical files in Downloads, Documents, Desktop and Pictures, matched by size and then by content. The newest copy stays.</p></div>
+        <div class="acts"><button class="btn flow" id="dCancel" hidden>Cancel</button><button class="btn pri flow" id="dScan">Find duplicates</button></div></header>
+      <div class="prog" id="dProg" hidden><div class="bar"><i id="dBar"></i></div><div class="pt"><span id="dNow">Looking</span><b id="dSize"></b></div></div>
+      <div class="empty" id="dEmpty"><div class="glyph" data-i="copy"></div><h3 class="serif">No search yet</h3><p>yCleaner compares the files themselves, not just their names.</p></div>
+      <div class="groups" id="groups"></div>
+      <div class="dock" id="dDock" hidden><div class="sel"><span>Extra copies</span><b class="serif" id="dSel">0</b></div><div class="grow"></div><button class="btn pri flow" id="dTrash">Move extras to Trash</button></div>
+    </section>
+
+    <!-- Tidy Mac -->
+    <section class="page" id="p-tidy">
+      <header class="ph"><div><div class="eyebrow">Tidy Mac</div><h1 class="serif">Less to look <em>at.</em></h1><p class="lede">Calm changes to how your Mac looks. Each one shows exactly what it does first, remembers what was there, and switches back in one click.</p></div>
+        <div class="acts"><button class="btn flow" id="tRestore">Restore all</button></div></header>
+      <div class="tgrid" id="tgrid"></div>
+    </section>
+
+    <!-- Login Items -->
+    <section class="page" id="p-login">
+      <header class="ph"><div><div class="eyebrow">Login Items and Background</div><h1 class="serif">A quieter <em>start.</em></h1><p class="lede">What starts with your Mac. Switching a launch agent off moves its file into a backup folder, so you can switch it on again at any time.</p></div>
+        <div class="acts"><button class="btn flow" id="liSettings">Open Login Items settings</button></div></header>
+      <div class="sec"><h2>Apps that open at login</h2><div class="row"><div class="rl" id="liApps">macOS asks before yCleaner may read this list.</div><button class="btn flow" id="liShow">Show</button></div></div>
+      <div class="sec"><h2>Launch agents</h2><div id="agents"></div></div>
+    </section>
+
+    <!-- Settings -->
+    <section class="page" id="p-settings">
+      <header class="ph"><div><div class="eyebrow">Settings</div><h1 class="serif">Just <em>so.</em></h1></div></header>
+      <div class="sec"><h2>Look and feel</h2>
+        <div class="row"><div class="rl"><b>Theme</b><small>Paper in light, ink in dark, or follow the Mac</small></div><div class="seg" data-k="theme"><button class="flow" data-v="auto">Auto</button><button class="flow" data-v="paper">Paper</button><button class="flow" data-v="ink">Ink</button></div></div>
+        <div class="row"><div class="rl"><b>Motion</b><small>Springs, entrances and the counting headline</small></div><button class="tg" data-k="motion"><i></i></button></div>
+        <div class="row"><div class="rl"><b>Interface sounds</b><small>A soft tick on hover and a calm chime when a clean is done</small></div><button class="tg" data-k="sounds"><i></i></button></div>
+        <div class="row"><div class="rl"><b>Menu-bar icon</b><small>Open yCleaner and Smart Clean from the menu bar</small></div><button class="tg" data-k="menuBar"><i></i></button></div>
+        <div class="row"><div class="rl"><b>Weekly reminder</b><small>A quiet notification when your last clean is a week old</small></div><button class="tg" data-k="weeklyReminder"><i></i></button></div>
+      </div>
+      <div class="sec"><h2>Updates</h2>
+        <div class="row"><div class="rl"><b>Download updates automatically</b><small>You choose when to restart</small></div><button class="tg" data-k="updater.auto"><i></i></button></div>
+        <div class="row"><div class="rl"><b id="upState">yCleaner is up to date</b><small id="upSub"></small></div><button class="btn flow" id="upCheck">Check now</button></div>
+      </div>
+      <div class="sec"><h2>About</h2>
+        <div class="row"><div class="rl"><b class="serif about" id="aboutV">yCleaner</b><small>Part of the Lumen family. Cleans only inside your home folder, and only after you say so.</small></div><div class="btns"><button class="btn flow" id="wnPlay">What's new</button><button class="btn flow" id="introPlay">Replay the intro</button></div></div>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast"><span id="toastT"></span><button class="flow" id="toastB">Undo</button></div>
+<div class="sheet" id="sheet"><div class="sbox" id="sbox"></div></div>
+<script src="app.js"></script>
+</body></html>

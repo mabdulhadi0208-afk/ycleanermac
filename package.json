@@ -1,0 +1,72 @@
+{
+  "name": "ycleanermac",
+  "productName": "yCleaner",
+  "version": "1.0.0",
+  "description": "yCleaner: a calmer, cleaner Mac. Safe junk cleaning, Space Lens, duplicates, and a tidier look, in Lumen's Maison style.",
+  "main": "main.js",
+  "author": "yCleaner",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/run.js",
+    "shots": "node test/run.js shots",
+    "icon": "node scripts/icon.js",
+    "build": "electron-builder --mac dmg zip"
+  },
+  "devDependencies": {
+    "electron": "^45.4.1",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "app.ycleaner",
+    "productName": "yCleaner",
+    "mac": {
+      "category": "public.app-category.utilities",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "extendInfo": {
+        "NSAppleEventsUsageDescription": "yCleaner reads which apps open at login, and empties the Trash through Finder when you ask it to.",
+        "NSDesktopFolderUsageDescription": "yCleaner looks for old screenshots and loose files on your Desktop, and tidies it when you ask.",
+        "NSDocumentsFolderUsageDescription": "yCleaner looks for duplicate files in Documents.",
+        "NSDownloadsFolderUsageDescription": "yCleaner looks for old installers and duplicate files in Downloads."
+      },
+      "hardenedRuntime": false,
+      "identity": null,
+      "icon": "build/icon.icns"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json",
+      "lib/**",
+      "ui/**",
+      "fonts/**",
+      "assets/**",
+      "build/icon.png"
+    ],
+    "dmg": {
+      "title": "yCleaner",
+      "window": {
+        "width": 540,
+        "height": 380
+      },
+      "contents": [
+        {
+          "x": 140,
+          "y": 190
+        },
+        {
+          "x": 400,
+          "y": 190,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ],
+      "icon": "build/icon.icns"
+    },
+    "npmRebuild": false,
+    "artifactName": "${productName}-mac-${arch}.${ext}"
+  }
+}
