@@ -33,9 +33,12 @@ jobs:
       - name: npm test (unit, smoke and self test on a fake home, flow contrast, frame time)
         run: npm test
 
+  # mac builds and runs its own gates while test runs; publish waits for both, so a failing test still blocks the release.
   mac:
-    runs-on: macos-latest
-    needs: test
+    # GitHub's Apple Silicon runners are often short: with the repository variable USE_SELF_HOSTED=true the job runs on
+    # the owner's own Mac (labels self-hosted, macOS, ARM64, lumen-builder); otherwise on GitHub's macos-latest.
+    runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && fromJSON('["self-hosted","macOS","ARM64","lumen-builder"]') || 'macos-latest' }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -47,7 +50,7 @@ jobs:
           path: |
             ~/Library/Caches/electron
             ~/Library/Caches/electron-builder
-          key: electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
       - name: Install
         run: npm ci --no-audit --no-fund
       - name: Unit tests on macOS (the safety gate on a real APFS home layout)
@@ -59,6 +62,7 @@ jobs:
         run: |
           if [ -n "$P12_BASE64" ]; then
             echo "$P12_BASE64" | base64 --decode > cert.p12
+            security delete-keychain build.keychain 2>/dev/null || true
             security create-keychain -p temp build.keychain
             security default-keychain -s build.keychain
             security unlock-keychain -p temp build.keychain
@@ -113,11 +117,11 @@ jobs:
           echo '{"introSeen":true,"whatsNewSeen":"'"$V"'"}' > "$S/settings.json"
           (YCL_SELFTEST=swap /Applications/yCleaner.app/Contents/MacOS/yCleaner >/dev/null 2>&1 &)
           sleep 5
-          P1=$(pgrep -f "/Applications/yCleaner.app/Contents/MacOS/yCleaner" | head -1)
+          P1=$(pgrep -u "$(id -u)" -f "/Applications/yCleaner.app/Contents/MacOS/yCleaner" | head -1)
           if [ -n "$P1" ]; then echo "launched (pid $P1)"; else echo "::error::did not launch"; cat "$L/ycleaner.log"; exit 1; fi
           sleep 30
           if grep -q "launched OK" "$L/update.log"; then echo "the update swap relaunched the app"; else echo "::error::swap did not relaunch"; cat "$L/update.log" "$L/ycleaner.log"; exit 1; fi
-          P2=$(pgrep -f "/Applications/yCleaner.app/Contents/MacOS/yCleaner" | head -1)
+          P2=$(pgrep -u "$(id -u)" -f "/Applications/yCleaner.app/Contents/MacOS/yCleaner" | head -1)
           if [ -n "$P2" ] && [ "$P2" != "$P1" ]; then echo "new process after the update (pid $P2)"; else echo "::error::no new process"; cat "$L/update.log" "$L/ycleaner.log"; exit 1; fi
           sleep 10
           kill -0 "$P2" && echo "still running 10 s after the update"
@@ -126,12 +130,41 @@ jobs:
           # 3. a normal quit stays quit
           kill -TERM "$P2"
           sleep 5
-          if pgrep -f "/Applications/yCleaner.app/Contents/MacOS/yCleaner" >/dev/null; then echo "::error::came back after a normal quit"; exit 1; else echo "a normal quit stays quit"; fi
+          if pgrep -u "$(id -u)" -f "/Applications/yCleaner.app/Contents/MacOS/yCleaner" >/dev/null; then echo "::error::came back after a normal quit"; exit 1; else echo "a normal quit stays quit"; fi
           echo "----- ycleaner.log"; cat "$L/ycleaner.log"; echo "----- update.log"; cat "$L/update.log"
           for f in dist/yCleaner-mac-arm64.dmg dist/yCleaner-mac-arm64.zip; do
             s=$(stat -f%z "$f")
             if [ "$s" -gt 50000000 ]; then echo "$f $s bytes"; else echo "::error::$f too small ($s)"; exit 1; fi
           done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: |
+            dist/yCleaner-mac-arm64.zip
+            dist/yCleaner-mac-arm64.dmg
+          if-no-files-found: error
+          retention-days: 7
+      - name: Put the Mac's own keychain back (self-hosted runner only)
+        if: always() && runner.environment == 'self-hosted'
+        run: |
+          security delete-keychain build.keychain 2>/dev/null || true
+          security list-keychains -d user -s login.keychain
+          security default-keychain -s login.keychain
+          rm -f cert.p12
+
+  publish:
+    # only when both the Linux tests and the mac build with its release gate passed
+    needs:
+      - test
+      - mac
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac
+          path: dist
       - name: Version
         id: v
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
