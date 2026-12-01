@@ -48,3 +48,8 @@ html,body{height:100%;margin:0;overflow:hidden;background:transparent;-webkit-us
 .list li svg.i{width:19px;height:19px;color:var(--acc);margin-top:1px}
 .list li span{font-size:13.5px;line-height:1.45;color:#e8e3d8}
 @media (prefers-reduced-motion:reduce){.title span,.sub,.eyebrow,.card,.list li,.ver,.safe,.tut,.desk,.freed{opacity:1!important;transform:none!important}.bar{display:none}.hair{transform:none}}
+/* 1.1: the live interface beat in the intro (transform and opacity only) */
+.live11{position:absolute;left:0;right:0;top:40%;text-align:center;opacity:0;pointer-events:none;transform-origin:50% 100%}
+.live11 b{display:block;font-family:"Instrument Serif",serif;font-weight:400;font-size:44px;line-height:1.1;letter-spacing:-.01em}
+.live11 b em{font-style:italic;color:var(--acc)}
+.live11 small{display:block;margin-top:10px;font-size:14px;opacity:.7}

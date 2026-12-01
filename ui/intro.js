@@ -3,6 +3,8 @@
    2. The title lifts away onto a cluttered desktop: files drop in on springs, every which way.
    3. One emerald line sweeps across. Each file it passes tips and falls away into nothing, and the desktop is calm.
    4. The space it gave back counts up at monument size.
+   4b. (1.1) Live interface updates: the emerald line crosses once more and a new face for yCleaner turns over in place,
+      "New screens arrive on their own", the way the interface now updates between releases.
    5. Three cards: Smart Clean, Space Lens, Tidy Mac, under the promise that everything goes to the Trash first.
    6. The tour: where to start, what is safe, and how everything comes back. Skip or Escape end it at any point.
    Transform and opacity only, springs from ui/spring.js; every animation ends, nothing loops. */
@@ -69,10 +71,17 @@ $('#next').onclick = () => { Y.sound('click'); if (step >= STEPS.length - 1) end
   at(7400, () => { anim($('#desk'), [{ opacity: 1 }, { opacity: 0 }], { duration: 500 }); anim($('#freed'), [{ opacity: 0, transform: 'translateY(30px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 900, easing: calm });
     const s = new SP.Spring(0, 'ring', v => ($('#fn').textContent = v.toFixed(1))); s.onRest = () => ($('#fn').textContent = '12.4'); s.to(12.4); });
   at(9600, () => anim($('#freed'), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-24px) scale(.97)' }], { duration: 600, easing: 'cubic-bezier(.4,0,.2,1)' }));
+  // 1.1: live interface updates. The emerald line crosses once more, and the words turn over to their new face in place
+  at(10150, () => { const film = $('#film').getBoundingClientRect(), W = film.width, s = $('#sweep'), c = document.createElement('div'); c.className = 'live11';
+    c.innerHTML = '<b>New screens arrive <em>on their own</em></b><small>Fixes to the interface reach you between releases. No restart.</small>'; $('#film').appendChild(c);
+    s.animate([{ opacity: 0, transform: 'translateX(60px)' }, { opacity: 1, offset: .1 }, { opacity: 1, offset: .9 }, { opacity: 0, transform: `translateX(${W - 60}px)` }], { duration: 1000, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' });
+    c.animate([{ opacity: 0, transform: 'perspective(600px) rotateX(-70deg) translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 820, delay: 380, easing: sp, fill: 'both' });
+    setTimeout(() => Y.sound('hover'), 420);
+    setTimeout(() => c.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-20px) scale(.97)' }], { duration: 520, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).onfinish = () => c.remove(), 1400); });
   // the cards and the promise
-  at(10000, () => { document.querySelectorAll('.card').forEach((c, i) => anim(c, [{ opacity: 0, transform: 'translateY(26px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 760, delay: i * 120 })); anim($('#safe'), [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 700, delay: 300 }); });
-  at(13600, () => { document.querySelectorAll('.card').forEach((c, i) => anim(c, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-16px)' }], { duration: 420, delay: i * 50, easing: 'cubic-bezier(.4,0,.2,1)' })); anim($('#safe'), [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }); });
-  at(14200, () => { $('#cards').classList.add('hidden'); $('#next').classList.remove('hidden'); $('#dots').classList.remove('hidden'); $('#skip').textContent = 'Skip'; showStep(0); });
+  at(11700, () => { document.querySelectorAll('.card').forEach((c, i) => anim(c, [{ opacity: 0, transform: 'translateY(26px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 760, delay: i * 120 })); anim($('#safe'), [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 700, delay: 300 }); });
+  at(15300, () => { document.querySelectorAll('.card').forEach((c, i) => anim(c, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-16px)' }], { duration: 420, delay: i * 50, easing: 'cubic-bezier(.4,0,.2,1)' })); anim($('#safe'), [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }); });
+  at(15900, () => { $('#cards').classList.add('hidden'); $('#next').classList.remove('hidden'); $('#dots').classList.remove('hidden'); $('#skip').textContent = 'Skip'; showStep(0); });
 })();
 window.__intro = { get step() { return step; }, showStep, end };
 })();

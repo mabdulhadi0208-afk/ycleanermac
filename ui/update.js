@@ -3,6 +3,8 @@
    three-beat track (Save, Swap, Back) that fills as each beat happens, and the "What is new" lines rise in one after
    another. Real download numbers, Reconnecting when GitHub stalls, a plain error with Try again (it resumes) and
    Download in browser, never an endless spinner, and a restart that says what it does.
+   1.1 adds: up to date, the card also says when a newer interface came in on its own since this release (live UI
+   updates), on its own beat.
    1.0 adds: the ring around the icon fills on the download, and on Ready the icon gives one small sweep of its own. */
 (() => {
 const $ = s => document.querySelector(s), api = window.ycl, Y = window.YCL, M = window.Spring;
@@ -16,7 +18,7 @@ $('#card').animate(RM ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transf
 let folded = null;
 function foldShut() { if (RM || folded) return; folded = $('#card').animate([{ transform: 'none', opacity: 1 }, { transform: 'scaleY(.04)', opacity: 1, offset: .8 }, { transform: 'scaleY(.04)', opacity: 0 }], { duration: 620, easing: 'cubic-bezier(.6,0,.25,1)', fill: 'forwards' }); }
 function unfold() { if (folded) { folded.cancel(); folded = null; } }
-let U = {}, restartT = [], goT = 0, swept = '';
+let U = {}, restartT = [], goT = 0, swept = '', LIVE = { live: false, n: 0 };
 function paint(u) {
   if (u && u.status !== U.status) { clearTimeout(goT); $('#go').classList.remove('going'); }
   U = u || {}; const st = U.status || 'idle', L = String(U.latest || '').replace(/^v/, ''), C = U.current || '', c = $('#card');
@@ -32,6 +34,7 @@ function paint(u) {
     error: dlErr ? ['Update paused', `<em>${E(L)}</em> did not finish`, ''] : U.errorKind === 'check' ? ['Update paused', 'Could not check', ''] : ['Update paused', 'Not this time', ''],
     uptodate: ['All good', 'yCleaner is up to date', ''], updated: ['You are on the new version', `Welcome to yCleaner <em>${E(C)}</em>`, 'Here is what changed.'] }[st] || ['Software update', 'Update yCleaner', ''];
   $('#eye').textContent = T[0]; $('#title').innerHTML = T[1]; $('#sub').textContent = T[2]; $('#sub').style.display = T[2] ? '' : 'none';
+  if (st === 'uptodate' && LIVE.live) { $('#sub').textContent = `Interface ${LIVE.n} came in on its own since this release. Small fixes to these screens keep arriving without a restart.`; $('#sub').style.display = ''; if (!paint.liveSaid && !RM) { paint.liveSaid = true; $('#sub').animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: 160, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }); } }
   if (recon) { $('#eye').textContent = 'Reconnecting'; $('#sub').textContent = 'GitHub stopped sending for a moment. yCleaner picks up where it left off.'; $('#sub').style.display = ''; }
   const flow = (['available', 'downloading', 'unpacking', 'ready', 'installing'].includes(st) || dlErr) && L && L !== C;
   $('#tube').style.display = flow ? '' : 'none'; $('#steps').style.display = flow && st !== 'available' ? '' : 'none'; $('#from').textContent = C; $('#to').textContent = L;
@@ -70,6 +73,6 @@ $('#go').onclick = () => { const st = U.status; if (['unpacking', 'checking', 'i
 $('#later').onclick = () => api?.updater('later'); $('#web').onclick = () => api?.updater('browser'); $('#skip').onclick = () => api?.updater('skip');
 $('#x').onclick = () => api?.updater(U.status === 'updated' || U.status === 'uptodate' ? 'close' : 'later');
 addEventListener('keydown', e => { if (e.key === 'Escape') $('#x').click(); else if (e.key === 'Enter' && !$('#go').disabled && U.status !== 'downloading') $('#go').click(); });
-(async () => { paint(await api?.updater('state') || {}); api?.on('updater:state', paint); })();
+(async () => { LIVE = await api?.liveUI?.().catch(() => null) || LIVE; paint(await api?.updater('state') || {}); api?.on('updater:state', paint); })();
 window.__upd = { paint };
 })();

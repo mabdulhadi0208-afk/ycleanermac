@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('ycl', {
   loginList: () => inv('login:list'), loginSet: (file, on) => inv('login:set', file, !!on), loginApps: () => inv('login:apps'), loginSettings: () => snd('login:settings'),
   introData: () => inv('intro:data'), introDone: () => snd('intro:done'), playIntro: () => snd('intro:play'),
   whatsNew: () => inv('whatsnew:data'), whatsNewDone: () => snd('whatsnew:done'), playWhatsNew: () => snd('whatsnew:play'),
+  liveUI: () => inv('liveui:state'), liveUIBuiltIn: (on) => inv('liveui:builtin', !!on),
   updater: (name, arg) => inv('updater:action', name, arg), updHeight: (h) => snd('update:height', h), lagStats: () => inv('lag:stats'),
   platform: process.platform,
 });

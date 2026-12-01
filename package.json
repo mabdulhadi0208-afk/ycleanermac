@@ -1,7 +1,7 @@
 {
   "name": "ycleanermac",
   "productName": "yCleaner",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "yCleaner: a calmer, cleaner Mac. Safe junk cleaning, Space Lens, duplicates, and a tidier look, in Lumen's Maison style.",
   "main": "main.js",
   "author": "yCleaner",

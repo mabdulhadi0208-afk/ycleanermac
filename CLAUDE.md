@@ -37,7 +37,7 @@ launch guard, workflow).
 - `lib/`: `safety.js` (the allowlist), `scan.js` (du, the junk finder, Space Lens, duplicates; pure Node),
   `scanwork.js` (the worker), `trash.js` (trash, undo, empty), `tidy.js` (Tidy Mac items, the defaults runners, the
   Desktop tidy), `login.js` (launch agents), `settings.js`, `whatsnew.js`, `updater.js` (from YourperDock),
-  `procs.js`/`procwork.js` (helper processes on a worker thread).
+  `procs.js`/`procwork.js` (helper processes on a worker thread), `liveui.js` and `uiapi.js` (1.1, live UI updates).
 - `ui/`: `index.html`, `app.css`, `app.js` (the window), `intro.*`, `whatsnew.*`, `update.*`, `film.css`, `maison.css`,
   `flow.js` (flow hover and icons), `spring.js`, `uisounds.js`, `format.js`.
 - `test/`: `run.js` runs everything; `fakehome.js` builds a fake home; `boot.js` boots the app on one. `unit.js`,
@@ -51,3 +51,33 @@ launch guard, workflow).
   the fallback).
 - Undo after `shell.trashItem` finds the item in ~/.Trash by name; if macOS renames it differently, Put Back in Finder
   still works.
+
+## Live UI updates (1.1)
+
+Screens can ship like a website deploy, without a release.
+
+- **How a UI-only change ships:** change files under `ui/`, `fonts/` or `build/icon.png` and push to `main`. No version
+  bump. `.github/workflows/live-ui.yml` runs `test/liveui.js`, packs the interface with `scripts/liveui-pack.js`
+  (`ui-<n>.zip` plus `manifest.json`: `n` = the workflow run number, `sha256`, `size`, `minShell`, `appVersion`, `files`)
+  and uploads both to the rolling prerelease `ui-live` (never Latest: the updater reads releases/latest). Apps pick it up
+  within 4 hours and use it the next time a window loads.
+- It only publishes when everything changed since the tag of the current `package.json` version (`v<version>`) is
+  interface, docs, tests or workflows (`--base-check`). If `main.js`, `preload.js` or `lib/` changed too, or the version
+  is not released yet, it skips and the change ships with the next full release.
+- **Never live:** `main.js`, `preload.js`, `lib/` (scans, cleaning, `safety.js`). A bundle can only hold `LIVE_PATHS`
+  files of interface types (`lib/liveui.js` `safeEntry`). Rule 10 still holds: a live page can only ask the main process
+  through the same preload, so it can never scan or clean on its own.
+- **The preload API:** `UI_API` in `lib/uiapi.js` (the manifest's `minShell`). Bump it whenever the preload's channels or
+  methods change (or what main answers on them in a way pages rely on), and update `PRELOAD_SHA256` (`sha256sum preload.js`);
+  `test/liveui.js` fails until you do. A bundle with a higher `minShell` only goes to apps that have the new preload.
+- **App side:** `lib/liveui.js`. Every page loads through `loadUI(win, file)` / `UI(file)` in `main.js`, from
+  `userData/ui/<n>/ui/` when a good bundle is there (the bundle keeps the repo layout, so `../fonts` and `../build` work),
+  else from the built-in `ui/`. A bundle built for an older app version than the one running is ignored (the built-in
+  interface is newer). The open window reloads onto a new bundle only while it is hidden or minimized and nothing scans
+  or cleans; otherwise it waits for its next load. The films and the update card take it the next time they open.
+- **Safety:** a window on a live bundle that fails to load, crashes, or throws an uncaught error in its first 10 s is a
+  strike; two strikes mark the bundle bad (`userData/ui/live.json`) and every window reloads on the built-in interface.
+  Settings, About shows "Interface n (live)" and offers Use the built-in interface. No network in tests or the self test
+  unless `YCL_LIVEUI_BASE` points at a fake server (`test/liveui.js`, `test/liveui-e2e.js`).
+- Rule 3 (What's new, the intro, the update card) still applies to full releases only. A live UI push does not rewrite
+  `WHATS_NEW` or bump the version.

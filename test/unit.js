@@ -102,7 +102,7 @@ const { Trash } = require('../lib/trash.js'), SP = require('../ui/spring.js'), S
   ok(Math.max(...SP.simulate(SP.SPRINGS.pop, 0, 1, 120, 2000).path.map(p => p[1])) < 1.12, 'springs overshoot only a little (toned down)');
   const st = Settings.sanitize({ theme: 'neon', motion: 'x', updater: { pollSeconds: 5 }, ticks: { caches: false, 'bad key': true } });
   ok(st.theme === 'auto' && st.motion === true && st.updater.pollSeconds === 1800 && st.ticks.caches === false && !('bad key' in st.ticks), 'settings sanitize');
-  ok(WN.WHATS_NEW.version === require('../package.json').version && WN.wantsWhatsNew('1.0.0', '') && !WN.wantsWhatsNew('1.0.0', '1.0.0') && WN.WHATS_NEW.items.length >= 3, 'What\'s new is for this version and plays once');
+  ok(WN.WHATS_NEW.version === require('../package.json').version && WN.wantsWhatsNew(WN.WHATS_NEW.version, '') && !WN.wantsWhatsNew(WN.WHATS_NEW.version, WN.WHATS_NEW.version) && WN.WHATS_NEW.items.length >= 3, 'What\'s new is for this version and plays once');
 
   /* the release workflow: block style, no flow maps holding ${{ }} */
   const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/build.yml'), 'utf8');

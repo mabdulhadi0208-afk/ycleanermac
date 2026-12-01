@@ -303,6 +303,16 @@ $('#p-settings').addEventListener('click', async e => {
 });
 $('#upCheck').onclick = () => api.updater('check');
 $('#wnPlay').onclick = () => api.playWhatsNew(); $('#introPlay').onclick = () => api.playIntro();
+// 1.1: live UI updates. Which interface runs, and the way back to the one that came with the app.
+let LIVE = { n: 0, live: false, builtIn: false };
+function paintLive() {
+  $('#liveL').textContent = LIVE.live ? `Interface ${LIVE.n} (live)` : LIVE.builtIn && LIVE.available ? 'Built-in interface (chosen)' : 'Built-in interface';
+  $('#liveB').innerHTML = LIVE.live ? '<button class="btn flow" id="liveBuiltIn">Use the built-in interface</button>' : LIVE.builtIn ? '<button class="btn flow" id="liveOn">Use live interface updates</button>' : '';
+}
+$('#liveB').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const r = await api.liveUIBuiltIn?.(b.id === 'liveBuiltIn'); if (r && !r.changed) { LIVE = r; paintLive(); if (b.id === 'liveOn') toast('Live interface updates are on'); }
+});
 function paintUpdater(u) { if (!u) return; const st = u.status; $('#upState').textContent = { checking: 'Looking for updates', available: `yCleaner ${String(u.latest).replace(/^v/, '')} is here`, downloading: 'Downloading the update', ready: 'Ready to restart into the update', error: 'Update paused', uptodate: 'yCleaner is up to date', updated: 'You are on the new version' }[st] || 'yCleaner is up to date'; $('#upSub').textContent = u.lastCheck ? 'Last checked ' + F.ago(u.lastCheck).replace('today', 'today') : 'Checks every 30 minutes, quietly'; }
 api?.on('updater:state', paintUpdater);
 function applyS() { motionOn = S.motion !== false; SP.setMotion(motionOn && !matchMedia('(prefers-reduced-motion: reduce)').matches); Y.setSounds(S.sounds !== false); }
@@ -315,6 +325,7 @@ function paintFoot() { $('#foot').innerHTML = INFO.freedTotal ? `<b>${F.size(INF
   const q = new URLSearchParams(location.search).get('s'); go(q || 'home', true); paintRing();
   rise([...$$('#p-' + (q || 'home') + ' .hero > *')], { step: 90, y: 18, ms: 800 });
   fdaBanner(INFO.fda); paintUpdater(await api.updater('state'));
+  LIVE = { ...LIVE, ...(await api.liveUI?.().catch(() => null) || {}) }; paintLive();
 })();
 window.__ycl = { go, scanJunk, scanLens, scanDupes, loadTidy, loadLogin, get J() { return J; }, get L() { return L; }, get D() { return D; }, setView: v => { lensView = v; $$('#lView button').forEach(x => x.classList.toggle('sel', x.dataset.v === v)); if (L) paintMap(); }, sheet, closeSheet, toast, clean: () => $('#jClean').click(), ring: ringSp };
 })();

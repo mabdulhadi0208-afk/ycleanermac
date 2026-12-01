@@ -14,10 +14,16 @@ const TidyLib = require('./lib/tidy.js');
 const { LoginAgents } = require('./lib/login.js');
 const WhatsNew = require('./lib/whatsnew.js');
 const Updater = require('./lib/updater.js');
+const LiveUI = require('./lib/liveui.js');
+const UIAPI = require('./lib/uiapi.js');
 const IS_MAC = process.platform === 'darwin';
 const TEST = !!process.env.YCL_TEST, SELFTEST = process.env.YCL_SELFTEST || '';
 const DEV = TEST || !app.isPackaged;
-const UI = (f) => path.join(__dirname, 'ui', f);
+// 1.1, live UI updates (lib/liveui.js): every page loads through UI()/loadUI(), from the live interface bundle in
+// userData/ui/<n> when there is a good one, else from the built-in ui/ folder.
+let Live = null;
+const UI = (f) => (Live ? Live.UI(f) : path.join(__dirname, 'ui', f));
+const loadUI = (win, f, opts) => (Live ? Live.load(win, f, opts) : win.loadFile(UI(f), opts));
 const PRELOAD = path.join(__dirname, 'preload.js');
 // tests start main.js from their own script, so Electron would report its own name and version: set ours
 if (DEV) { try { const pj = require('./package.json'); app.setName(pj.productName); app.setVersion(pj.version); } catch {} }
@@ -196,6 +202,8 @@ ipcMain.on('whatsnew:play', () => playWhatsNew('replay'));
 ipcMain.on('intro:play', () => playIntro('replay'));
 ipcMain.handle('updater:action', (_e, name, arg) => { const a = Updater.actions[name]; return a ? a(arg) : null; });
 ipcMain.on('update:height', (_e, h) => { if (!updWin || updWin.isDestroyed()) return; const b = updWin.getBounds(), H = Math.max(160, Math.min(520, Math.ceil(+h || 300))); if (b.height !== H) updWin.setBounds({ ...b, height: H }, false); });
+ipcMain.handle('liveui:state', () => (Live ? Live.info() : { n: 0, live: false, builtIn: false, network: false }));
+ipcMain.handle('liveui:builtin', (_e, on) => { if (!Live) return null; const r = Live.useBuiltIn(!!on); if (r.changed && mainWin && !mainWin.isDestroyed()) { log('live ui: reloading the window (chosen in Settings)'); loadUI(mainWin, 'index.html', { query: { s: 'settings' } }); } return r; });
 ipcMain.handle('lag:stats', () => ({ ipc: Object.fromEntries(stats.ipc), stalls: stats.stalls }));
 
 /* ------------------------------------------------------------------ windows */
@@ -207,10 +215,12 @@ function openMain(section) {
   mainWin = new BrowserWindow({ width: w, height: h, minWidth: 940, minHeight: 620, show: false, title: 'yCleaner', backgroundColor: bg(),
     ...(IS_MAC ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 20, y: 20 } } : {}),
     webPreferences: { preload: PRELOAD, contextIsolation: true, spellcheck: false } });
-  mainWin.loadFile(UI('index.html'), { query: section ? { s: section } : {} });
+  loadUI(mainWin, 'index.html', { query: section ? { s: section } : {} });
   mainWin.once('ready-to-show', () => { if (!mainWin) return; if (TEST || SELFTEST) mainWin.showInactive(); else { mainWin.show(); mainWin.focus(); } });
   onConsole(mainWin.webContents, 'page');
   mainWin.on('closed', () => { mainWin = null; for (const k of Object.keys(running)) cancelJob(running[k]); });
+  mainWin.on('hide', () => setTimeout(() => refreshLive('the window was hidden'), 300)); mainWin.on('minimize', () => setTimeout(() => refreshLive('the window was minimized'), 300));
+  mainWin.webContents.once('did-finish-load', () => { if (!liveStarted) { liveStarted = true; Live && Live.start(8000); } });
   return mainWin;
 }
 function filmWindow(file, query) {
@@ -218,7 +228,7 @@ function filmWindow(file, query) {
   const win = new BrowserWindow({ width: w, height: h, x: Math.round(d.x + d.width / 2 - w / 2), y: Math.round(d.y + d.height / 2 - h / 2), frame: false, transparent: !safeMode, hasShadow: false, resizable: false, movable: false,
     alwaysOnTop: true, skipTaskbar: true, fullscreenable: false, show: false, backgroundColor: safeMode ? '#0d0c0a' : '#00000000', webPreferences: { preload: PRELOAD, contextIsolation: true } });
   try { win.setAlwaysOnTop(true, 'floating'); } catch {}
-  win.loadFile(UI(file), { query });
+  loadUI(win, file, { query });
   win.once('ready-to-show', () => { if (win.isDestroyed()) return; win.show(); if (!TEST) win.focus(); });
   onConsole(win.webContents, file);
   // a film can never be left on screen: if the page does not finish on its own, the window goes
@@ -234,7 +244,7 @@ function showCard() {
   updWin = new BrowserWindow({ width: w, height: h, x: Math.round(d.x + d.width / 2 - w / 2), y: d.y + 14, frame: false, transparent: true, hasShadow: false, resizable: false, alwaysOnTop: true, skipTaskbar: true, fullscreenable: false, show: false, backgroundColor: '#00000000',
     webPreferences: { preload: PRELOAD, contextIsolation: true } });
   try { updWin.setAlwaysOnTop(true, 'floating'); } catch {}
-  updWin.loadFile(UI('update.html')); updWin.once('ready-to-show', () => updWin && !updWin.isDestroyed() && updWin.showInactive()); updWin.on('closed', () => (updWin = null));
+  loadUI(updWin, 'update.html'); updWin.once('ready-to-show', () => updWin && !updWin.isDestroyed() && updWin.showInactive()); updWin.on('closed', () => (updWin = null));
 }
 function hideCard() { if (updWin && !updWin.isDestroyed()) updWin.hide(); }
 
@@ -273,6 +283,20 @@ function reminderCheck() {
   S.lastReminder = n; saveNow();
   try { if (Notification.isSupported()) { const no = new Notification({ title: 'Time for a calm clean', body: 'It has been a week. Smart Clean takes a minute, and everything goes to the Trash first.', silent: true }); no.on('click', () => openMain('smart')); no.show(); } } catch {}
 }
+
+/* ------------------------------------------------------------------ 1.1: live UI updates (lib/liveui.js)
+   A new interface bundle is used by every window that loads after it arrives (the window after you close and reopen it,
+   the films, the update card). The open window reloads onto it quietly only while it is hidden or minimized and nothing
+   is scanning or cleaning; otherwise it waits for its next natural load. A bundle marked bad (the launch guard in
+   lib/liveui.js) reloads its windows from the built-in interface at once. */
+let liveStarted = false;
+function reloadPage(w) { if (!w || w.isDestroyed()) return; const u = new URL(w.webContents.getURL()); loadUI(w, path.basename(u.pathname), { query: Object.fromEntries(u.searchParams) }); }
+function refreshLive(why, now) {
+  if (!Live || !mainWin || mainWin.isDestroyed() || !Live.isStale(mainWin)) return;
+  const atRest = (!mainWin.isVisible() || mainWin.isMinimized()) && !Object.keys(running).length;
+  if (now || atRest) { log('live ui: reloading the window', '(' + why + ')'); reloadPage(mainWin); }
+}
+function onLiveBad() { for (const w of [mainWin, updWin, wnWin, introWin]) if (w && !w.isDestroyed() && Live.isStale(w)) reloadPage(w); }
 
 /* ------------------------------------------------------------------ launch guard (from YourperDock 1.2.1)
    A marker is written before the window is made and removed once it has been up for a few seconds. If it is still there
@@ -317,6 +341,9 @@ else {
     log('boot', app.getVersion(), process.platform, process.arch, 'electron', process.versions.electron, TEST ? '(test)' : '', HOME !== os.homedir() ? 'home ' + HOME : '');
     nativeTheme.themeSource = S.theme === 'paper' ? 'light' : S.theme === 'ink' ? 'dark' : 'system';
     launchGuardStart();
+    const liveBase = DEV ? process.env.YCL_LIVEUI_BASE : '';
+    Live = LiveUI.create({ app, repo: UIAPI.REPO, bundled: __dirname, uiApi: UIAPI.UI_API, livePaths: UIAPI.LIVE_PATHS, required: UIAPI.REQUIRED, log,
+      network: liveBase ? true : !(TEST || SELFTEST), base: liveBase || undefined, onReady: () => refreshLive('a new interface arrived'), onBad: () => onLiveBad() }).init();
     appMenu(); syncTray(); openMain();
     setTimeout(launchGuardDone, 6000);
     Updater.start({ app, log, broadcast, showCard, hideCard, mod: () => ({ ...S.updater }), applyPatch: (p) => { if (p.modules?.updater) patch({ updater: p.modules.updater }); },
@@ -354,6 +381,7 @@ async function selfTest() {
     fs.rmSync(tmp, { recursive: true, force: true });
     ok(typeof Updater.actions.state === 'function' && !!Updater.actions.state().current, 'updater answers');
     ok(WhatsNew.WHATS_NEW.items.length > 0, 'What\'s new has items');
+    { const li = Live && Live.info(); ok(!!li && li.network === false && Live.root() === __dirname && /ui[\/\\]index\.html$/.test(UI('index.html')), `1.1: live UI updates are wired, offline in the self test, on the built-in interface (API ${UIAPI.UI_API})`); }
     ok(['granted', 'missing', 'unknown'].includes(fdaStatus()), 'Full Disk Access status reads (' + fdaStatus() + ')');
   } catch (e) { ok(false, 'self test crashed: ' + e.message); }
   const fails = out.filter(l => l.startsWith('FAIL')).length;
@@ -362,4 +390,4 @@ async function selfTest() {
   try { process.stdout.write(out.join('\n') + '\n' + (fails ? 'SELFTEST FAILED\n' : 'SELFTEST PASS\n')); } catch {}
   saveNow(); app.exit(fails ? 1 : 0);
 }
-module.exports = { _test: { get S() { return S; }, get mainWin() { return mainWin; }, HOME, openMain, playIntro, playWhatsNew, showCard, Updater, patch, runJob, T, Tidy, Login, stats, get introWin() { return introWin; }, get wnWin() { return wnWin; } } };
+module.exports = { _test: { get Live() { return Live; }, refreshLive, get S() { return S; }, get mainWin() { return mainWin; }, HOME, openMain, playIntro, playWhatsNew, showCard, Updater, patch, runJob, T, Tidy, Login, stats, get introWin() { return introWin; }, get wnWin() { return wnWin; } } };
