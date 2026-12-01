@@ -1,5 +1,7 @@
 name: Build and Release
 # Every push to main that changes package.json builds, gates and publishes yCleaner (yCleaner-mac-arm64.dmg and .zip).
+# The Linux tests and the mac build run at the same time; the mac job publishes the zip (the updater's file) once its own
+# gates and the tests passed, then makes the DMG and adds it.
 # Signing: with the secrets MAC_CERT_P12 (base64 .p12) and MAC_CERT_PASSWORD the app is signed with that certificate,
 # so macOS keeps its permissions (Full Disk Access) across updates. Without them it falls back to ad-hoc signing.
 # Block-style YAML only: no flow maps, and every expression sits in a plain scalar or an env value.
@@ -12,6 +14,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: read
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
@@ -29,7 +32,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb >/dev/null
       - name: Install
-        run: npm ci --no-audit --no-fund
+        run: npm ci --no-audit --no-fund --prefer-offline
       - name: npm test (unit, smoke and self test on a fake home, flow contrast, frame time)
         run: npm test
 
@@ -52,7 +55,7 @@ jobs:
             ~/Library/Caches/electron-builder
           key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
       - name: Install
-        run: npm ci --no-audit --no-fund
+        run: npm ci --no-audit --no-fund --prefer-offline
       - name: Unit tests on macOS (the safety gate on a real APFS home layout)
         run: node test/unit.js
       - name: Signing identity (certificate if the secrets exist, otherwise ad-hoc)
@@ -76,7 +79,7 @@ jobs:
             echo "SIGN_ID=-" >> "$GITHUB_ENV"
             echo "no MAC_CERT_P12 secret: ad-hoc signing"
           fi
-      - name: Package, sign, zip and DMG
+      - name: Package, sign and zip
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: |
@@ -87,11 +90,7 @@ jobs:
           codesign --force --deep --sign "$SIGN_ID" "$APP"
           codesign --verify --deep --strict "$APP"
           ( cd "$(dirname "$APP")" && ditto -c -k --sequesterRsrc --keepParent yCleaner.app ../yCleaner-mac-arm64.zip )
-          STAGE=$(mktemp -d)
-          cp -R "$APP" "$STAGE/"
-          ln -s /Applications "$STAGE/Applications"
-          hdiutil create -volname yCleaner -srcfolder "$STAGE" -ov -format UDZO -imagekey zlib-level=9 -quiet dist/yCleaner-mac-arm64.dmg
-          ls -la dist/*.dmg dist/*.zip
+          ls -la dist/*.zip
       - name: Release gate (refuse to publish broken files)
         run: |
           set -e
@@ -103,10 +102,6 @@ jobs:
           for f in main.js preload.js lib/updater.js lib/safety.js lib/scan.js lib/scanwork.js lib/trash.js lib/tidy.js lib/login.js ui/index.html ui/app.js ui/app.css ui/intro.html ui/whatsnew.html ui/update.html ui/maison.css fonts/geist.woff2 fonts/instrument-serif.woff2 assets/trayTemplate.png build/icon.png; do
             if npx --yes @electron/asar list "$APP/Contents/Resources/app.asar" | grep -q "/$f$"; then echo "bundled $f"; else echo "::error::$f missing from the app"; exit 1; fi
           done
-          MNT=$(mktemp -d)
-          hdiutil attach -nobrowse -quiet -mountpoint "$MNT" dist/yCleaner-mac-arm64.dmg
-          codesign --verify --deep --strict "$MNT/yCleaner.app" && test -L "$MNT/Applications" && echo "dmg holds a valid app and the Applications shortcut"
-          hdiutil detach -quiet "$MNT"
           # 1. the self test, from the packaged app (it never cleans the real home: its clean check uses a scratch home)
           YCL_SELFTEST=1 "$APP/Contents/MacOS/yCleaner" | tee selftest.txt
           if ! grep -q "SELFTEST PASS" selftest.txt; then echo "::error::self test failed"; cat "$L/ycleaner.log"; exit 1; fi
@@ -132,18 +127,70 @@ jobs:
           sleep 5
           if pgrep -u "$(id -u)" -f "/Applications/yCleaner.app/Contents/MacOS/yCleaner" >/dev/null; then echo "::error::came back after a normal quit"; exit 1; else echo "a normal quit stays quit"; fi
           echo "----- ycleaner.log"; cat "$L/ycleaner.log"; echo "----- update.log"; cat "$L/update.log"
-          for f in dist/yCleaner-mac-arm64.dmg dist/yCleaner-mac-arm64.zip; do
+          for f in dist/yCleaner-mac-arm64.zip; do
             s=$(stat -f%z "$f")
             if [ "$s" -gt 50000000 ]; then echo "$f $s bytes"; else echo "::error::$f too small ($s)"; exit 1; fi
           done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: mac
-          path: |
-            dist/yCleaner-mac-arm64.zip
-            dist/yCleaner-mac-arm64.dmg
-          if-no-files-found: error
-          retention-days: 7
+      - name: Wait for the Linux tests (nothing is published unless they passed)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 120); do
+            J=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest&per_page=100" --jq '[.jobs[] | select(.name == "test" or (.name | startswith("test (")))]')
+            n=$(echo "$J" | jq length)
+            left=$(echo "$J" | jq '[.[] | select(.status != "completed")] | length')
+            bad=$(echo "$J" | jq '[.[] | select(.status == "completed" and .conclusion != "success")] | length')
+            if [ "$bad" != 0 ]; then echo "::error::the Linux tests did not pass: not publishing"; echo "$J" | jq -r '.[] | "\(.name) \(.status) \(.conclusion)"'; exit 1; fi
+            if [ "$n" -gt 0 ] && [ "$left" = 0 ]; then echo "all $n test jobs passed"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::the Linux tests did not finish within 20 minutes"
+          exit 1
+      - name: Version
+        id: v
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Publish the zip (the updater's file) as soon as the gates and the tests passed
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          T="v$VERSION"
+          test -s dist/yCleaner-mac-arm64.zip || exit 1
+          if gh release view "$T" >/dev/null 2>&1; then
+            gh release upload "$T" dist/yCleaner-mac-arm64.zip --clobber
+          else
+            gh release create "$T" --draft --target "$GITHUB_SHA" --title "yCleaner $VERSION" --notes-file RELEASE_NOTES.md dist/yCleaner-mac-arm64.zip
+          fi
+          gh release edit "$T" --draft=false --latest
+      - name: DMG (hard time limit and one retry, hdiutil can hang)
+        run: |
+          APP=$(ls -d dist/mac*/yCleaner.app | head -1)
+          STAGE=$(mktemp -d)
+          cp -R "$APP" "$STAGE/"
+          ln -s /Applications "$STAGE/Applications"
+          ok=0
+          for attempt in 1 2; do
+            rm -f dist/yCleaner-mac-arm64.dmg
+            if bash .github/ci/limit.sh 300 hdiutil create -volname yCleaner -srcfolder "$STAGE" -ov -format UDZO -imagekey zlib-level=9 -quiet dist/yCleaner-mac-arm64.dmg; then ok=1; break; fi
+            echo "::warning::hdiutil attempt $attempt failed"
+            for v in "/Volumes/yCleaner" "/Volumes/yCleaner "[0-9]*; do if [ -d "$v" ]; then hdiutil detach -force "$v" || true; fi; done
+            sleep 5
+          done
+          if [ "$ok" != 1 ]; then echo "::error::could not create the DMG"; exit 1; fi
+          MNT=$(mktemp -d)
+          hdiutil attach -nobrowse -quiet -mountpoint "$MNT" dist/yCleaner-mac-arm64.dmg
+          if codesign --verify --deep --strict "$MNT/yCleaner.app" && test -L "$MNT/Applications"; then echo "dmg holds a valid app and the Applications shortcut"; else echo "::error::the dmg app is not valid or the Applications shortcut is missing"; hdiutil detach -quiet "$MNT"; exit 1; fi
+          hdiutil detach -quiet "$MNT"
+          s=$(stat -f%z dist/yCleaner-mac-arm64.dmg)
+          if [ "$s" -gt 50000000 ]; then echo "dmg $s bytes"; else echo "::error::dmg too small ($s)"; exit 1; fi
+      - name: Add the DMG to the release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: gh release upload "v$VERSION" dist/yCleaner-mac-arm64.dmg --clobber
       - name: Put the Mac's own keychain back (self-hosted runner only)
         if: always() && runner.environment == 'self-hosted'
         run: |
@@ -152,36 +199,16 @@ jobs:
           security default-keychain -s login.keychain
           rm -f cert.p12
 
-  publish:
-    # only when both the Linux tests and the mac build with its release gate passed
-    needs:
-      - test
-      - mac
+  contract:
+    # checks the published release from the outside, the way installed copies see it (off the Mac runner)
+    needs: mac
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: mac
-          path: dist
       - name: Version
         id: v
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
-      - name: Publish the release
-        if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.v.outputs.version }}
-        run: |
-          T="v$VERSION"
-          for f in dist/yCleaner-mac-arm64.zip dist/yCleaner-mac-arm64.dmg; do test -s "$f" || exit 1; done
-          if gh release view "$T" >/dev/null 2>&1; then
-            gh release upload "$T" dist/yCleaner-mac-arm64.zip dist/yCleaner-mac-arm64.dmg --clobber
-          else
-            gh release create "$T" --draft --target "$GITHUB_SHA" --title "yCleaner $VERSION" --notes-file RELEASE_NOTES.md dist/yCleaner-mac-arm64.zip dist/yCleaner-mac-arm64.dmg
-          fi
-          gh release edit "$T" --draft=false --latest
       - name: Updater contract (what installed copies read)
         if: github.ref == 'refs/heads/main'
         env:
