@@ -81,3 +81,15 @@ Screens can ship like a website deploy, without a release.
   unless `YCL_LIVEUI_BASE` points at a fake server (`test/liveui.js`, `test/liveui-e2e.js`).
 - Rule 3 (What's new, the intro, the update card) still applies to full releases only. A live UI push does not rewrite
   `WHATS_NEW` or bump the version.
+
+## Signing and notarization (1.1.1)
+
+- With the secret `CSC_LINK` (base64 .p12, "Developer ID Application: Nauman Munir (F44TV4P765)") and `CSC_KEY_PASSWORD`,
+  `build.yml` lets electron-builder sign every binary inside out with the hardened runtime, a secure timestamp and
+  `build/entitlements.mac.plist` (app: JIT, unsigned executable memory, Apple Events for System Events and Finder) or
+  `build/entitlements.mac.inherit.plist` (helpers: JIT, unsigned executable memory). It notarizes with `APPLE_ID`,
+  `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` and staples before the zip is made; the DMG is signed, notarized and
+  stapled by `.github/ci/devid.sh`. A failed notarization fails the run. No `CSC_LINK`: the old ad-hoc path.
+- Add an entitlement only with a unit test (`test/unit.js` pins the exact lists).
+- The updater accepts any newer copy by version, size and sha256, never by signature, so ad-hoc copies update to
+  signed ones. The update card's seal reads the running copy's own signature (`readSigner` in `lib/updater.js`).

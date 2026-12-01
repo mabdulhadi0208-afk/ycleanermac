@@ -3,6 +3,8 @@
    three-beat track (Save, Swap, Back) that fills as each beat happens, and the "What is new" lines rise in one after
    another. Real download numbers, Reconnecting when GitHub stalls, a plain error with Try again (it resumes) and
    Download in browser, never an endless spinner, and a restart that says what it does.
+   1.1.1 adds: the signature seal at the foot of the rail ("Signed", "Nauman Munir, notarized by Apple"), read from the
+   copy's own signature, and the welcome after an update says once that permissions now stay granted.
    1.1 adds: up to date, the card also says when a newer interface came in on its own since this release (live UI
    updates), on its own beat.
    1.0 adds: the ring around the icon fills on the download, and on Ready the icon gives one small sweep of its own. */
@@ -57,6 +59,9 @@ function paint(u) {
   const news = (st === 'available' || st === 'ready' || st === 'updated') && U.whatsNew?.length; $('#notes').classList.toggle('show', !!news);
   if (news) { $('#nh').innerHTML = `What is new in ${E(st === 'updated' ? C : L)} <span>${U.whatsNew.length} change${U.whatsNew.length === 1 ? '' : 's'}</span>`; $('#news').innerHTML = U.whatsNew.map((t, i) => `<li style="--i:${i}"><b>${i + 1}</b><span>${E(t)}</span></li>`).join(''); }
   if (st === 'ready' && swept !== L && !RM) { swept = L; const im = document.querySelector('.mark img'); im && im.animate([{ transform: 'rotate(0) scale(1)' }, { transform: 'rotate(-8deg) scale(1.06)', offset: .35 }, { transform: 'none' }], { duration: 900, easing: getComputedStyle(document.documentElement).getPropertyValue('--sp').trim() || 'ease-out' }); }
+  const sg = U.signed && U.signed.name ? U.signed : null; $('#seal').classList.toggle('show', !!sg && ['ready', 'installing', 'updated', 'uptodate', 'available'].includes(st));
+  if (sg) { $('#sealr').innerHTML = Y.ic('check'); $('#sealb').textContent = 'Signed'; $('#seals').textContent = sg.notarized ? `${sg.name}, notarized by Apple` : sg.name; $('#seal').title = `Signed with Developer ID (team ${sg.team})${sg.notarized ? ' and notarized by Apple' : ''}`; }
+  if (st === 'updated' && sg && sg.notarized) { $('#sub').textContent = 'Signed and notarized now, so macOS keeps your permissions from here on. If it asks for Full Disk Access once more, allow it and it sticks.'; $('#sub').style.display = ''; }
   $('#verified').style.visibility = ['ready', 'installing', 'updated', 'unpacking'].includes(st) ? 'visible' : 'hidden';
   const b = $('#go'); b.disabled = false;
   if (st === 'ready') b.textContent = 'Restart now'; else if (st === 'downloading') b.textContent = 'Cancel'; else if (st === 'error') b.textContent = 'Try again';

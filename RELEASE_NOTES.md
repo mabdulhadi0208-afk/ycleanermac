@@ -1,3 +1,12 @@
+# yCleaner 1.1.1
+
+Signed and notarized.
+
+- yCleaner is now signed and notarized by its developer, so macOS opens it without warnings and the permissions you give it stay granted across updates
+- Grant Full Disk Access (and Automation, if macOS asks) once more after this update, and from now on they stick
+- The update card wears a seal when your copy is signed and notarized, read from the app's own signature
+- The intro stamps that seal down on a spring, between the sweep and the tour
+
 # yCleaner 1.1.0
 
 Live interface updates.

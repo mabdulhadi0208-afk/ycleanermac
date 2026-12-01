@@ -5,6 +5,9 @@ undoable. Part of the Lumen family, in the same Maison look: warm paper, deep in
 
 Download for Mac (Apple silicon): https://github.com/mabdulhadi0208-afk/ycleanermac/releases/latest/download/yCleaner-mac-arm64.dmg
 
+Since 1.1.1 yCleaner is signed with a Developer ID and notarized by Apple: it opens with a double-click, and macOS keeps
+its permissions (Full Disk Access) across updates.
+
 ## What it does
 
 - **Clean**: a big storage ring for your disk, and one button to scan.
@@ -37,4 +40,6 @@ Download for Mac (Apple silicon): https://github.com/mabdulhadi0208-afk/ycleaner
   `npm run shots` takes 2x screenshots of every screen, light and dark (`SHOTS=<dir>`).
 - `node scripts/icon.js` renders the icon with Playwright.
 - Release: bump `version` in `package.json` and push to `main`. `.github/workflows/build.yml` tests, builds, signs,
-  runs the self test and publishes `yCleaner-mac-arm64.dmg` and `.zip`.
+  runs the self test and publishes `yCleaner-mac-arm64.dmg` and `.zip`. With the `CSC_LINK` secret it signs with the
+  Developer ID (hardened runtime, `build/entitlements.mac*.plist`) and notarizes and staples the app and the DMG
+  (`.github/ci/devid.sh`, Apple ID secrets `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`); without it, ad-hoc.

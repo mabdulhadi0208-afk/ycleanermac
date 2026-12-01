@@ -1,7 +1,7 @@
 {
   "name": "ycleanermac",
   "productName": "yCleaner",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "yCleaner: a calmer, cleaner Mac. Safe junk cleaning, Space Lens, duplicates, and a tidier look, in Lumen's Maison style.",
   "main": "main.js",
   "author": "yCleaner",
@@ -32,8 +32,10 @@
         "NSDocumentsFolderUsageDescription": "yCleaner looks for duplicate files in Documents.",
         "NSDownloadsFolderUsageDescription": "yCleaner looks for old installers and duplicate files in Downloads."
       },
-      "hardenedRuntime": false,
-      "identity": null,
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.inherit.plist",
       "icon": "build/icon.icns"
     },
     "files": [

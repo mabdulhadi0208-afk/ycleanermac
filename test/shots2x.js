@@ -39,7 +39,7 @@ app.whenReady().then(async () => {
     for (const theme of ['light', 'dark']) {
       nativeTheme.themeSource = theme;
       main.playIntro('shots'); let iw; for (let i = 0; i < 60 && !(iw = main.introWin); i++) await wait(100);
-      let t0 = 0; for (const [ms, tag] of [[2700, 'a-title'], [5400, 'b-clutter'], [6300, 'c-sweep'], [8700, 'd-freed'], [11600, 'e-cards'], [15200, 'f-tour']]) { await wait(ms - t0); t0 = ms; await save(iw, '13-intro-' + tag, theme); }
+      let t0 = 0; for (const [ms, tag] of [[2700, 'a-title'], [5400, 'b-clutter'], [6300, 'c-sweep'], [8700, 'd-freed'], [10900, 'e-live'], [13400, 'e-signed'], [16000, 'f-cards'], [19700, 'g-tour']]) { await wait(ms - t0); t0 = ms; await save(iw, '13-intro-' + tag, theme); }
       await iw.webContents.executeJavaScript('__intro.end()'); await wait(1600);
       main.playWhatsNew('shots'); let ww; for (let i = 0; i < 60 && !(ww = main.wnWin); i++) await wait(100); await wait(3200); await save(ww, '14-whatsnew', theme); await ww.webContents.executeJavaScript('__wn.end()'); await wait(1600);
       for (const st of ['available', 'downloading', 'ready', 'installing']) {

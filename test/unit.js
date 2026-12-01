@@ -104,6 +104,21 @@ const { Trash } = require('../lib/trash.js'), SP = require('../ui/spring.js'), S
   ok(st.theme === 'auto' && st.motion === true && st.updater.pollSeconds === 1800 && st.ticks.caches === false && !('bad key' in st.ticks), 'settings sanitize');
   ok(WN.WHATS_NEW.version === require('../package.json').version && WN.wantsWhatsNew(WN.WHATS_NEW.version, '') && !WN.wantsWhatsNew(WN.WHATS_NEW.version, WN.WHATS_NEW.version) && WN.WHATS_NEW.items.length >= 3, 'What\'s new is for this version and plays once');
 
+  /* 1.1.1: Developer ID signing. The seal reads the copy's own signature; ad-hoc and unsigned copies get none */
+  const { _parseSigner: PS } = require('../lib/updater.js');
+  const devid = 'Executable=/Applications/yCleaner.app/Contents/MacOS/yCleaner\nAuthority=Developer ID Application: Nauman Munir (F44TV4P765)\nAuthority=Developer ID Certification Authority\nAuthority=Apple Root CA\nTimestamp=1 Dec 2026\nTeamIdentifier=F44TV4P765\n';
+  const sg = PS(devid, '/Applications/yCleaner.app: accepted\nsource=Notarized Developer ID\n');
+  ok(sg && sg.name === 'Nauman Munir' && sg.team === 'F44TV4P765' && sg.ours && sg.notarized, 'a Developer ID copy reads as signed by Nauman Munir, notarized');
+  ok(PS(devid, 'rejected') && !PS(devid, 'rejected').notarized, 'signed but not notarized says so');
+  ok(PS('Signature=adhoc\nTeamIdentifier=not set\n', '') === null && PS('', '') === null, 'ad-hoc and unsigned copies get no seal');
+  const mac = require('../package.json').build.mac;
+  ok(mac.hardenedRuntime === true && mac.identity === undefined && /entitlements\.mac\.plist$/.test(mac.entitlements) && /inherit/.test(mac.entitlementsInherit), 'the mac build signs with the hardened runtime and the entitlements (CI picks the identity)');
+  const ent = fs.readFileSync(path.join(ROOT, 'build/entitlements.mac.plist'), 'utf8'), inh = fs.readFileSync(path.join(ROOT, 'build/entitlements.mac.inherit.plist'), 'utf8');
+  const keys = x => [...x.matchAll(/<key>([^<]+)<\/key>/g)].map(m => m[1]).sort().join(' ');
+  ok(keys(ent) === 'com.apple.security.automation.apple-events com.apple.security.cs.allow-jit com.apple.security.cs.allow-unsigned-executable-memory', 'the app asks only for JIT, unsigned executable memory and Apple Events');
+  ok(keys(inh) === 'com.apple.security.cs.allow-jit com.apple.security.cs.allow-unsigned-executable-memory', 'the helpers ask only for what V8 needs');
+  const wf0 = fs.readFileSync(path.join(ROOT, '.github/workflows/build.yml'), 'utf8');
+  ok(/secrets\.CSC_LINK/.test(wf0) && /devid\.sh check-app/.test(wf0) && /devid\.sh notarize dist\/yCleaner-mac-arm64\.dmg/.test(wf0) && /devid\.sh staple/.test(wf0) && /-c\.mac\.identity=null/.test(wf0) && wf0.indexOf('check-app') < wf0.indexOf('ditto -c -k'), 'the workflow signs with Developer ID, notarizes and staples before zipping, and keeps the ad-hoc fallback');
   /* the release workflow: block style, no flow maps holding ${{ }} */
   const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/build.yml'), 'utf8');
   const bare = wf.replace(/\$\{\{[^}]*\}\}/g, 'EXPR');

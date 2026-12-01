@@ -5,6 +5,9 @@
    4. The space it gave back counts up at monument size.
    4b. (1.1) Live interface updates: the emerald line crosses once more and a new face for yCleaner turns over in place,
       "New screens arrive on their own", the way the interface now updates between releases.
+   4c. (1.1.1) Signed: an emerald seal stamps down in the middle of the frame, a check pops inside it and a hairline ring
+      ripples out once, under "Signed by its developer, notarized by Apple". macOS opens it without a warning, and
+      permissions stay granted across updates.
    5. Three cards: Smart Clean, Space Lens, Tidy Mac, under the promise that everything goes to the Trash first.
    6. The tour: where to start, what is safe, and how everything comes back. Skip or Escape end it at any point.
    Transform and opacity only, springs from ui/spring.js; every animation ends, nothing loops. */
@@ -78,10 +81,21 @@ $('#next').onclick = () => { Y.sound('click'); if (step >= STEPS.length - 1) end
     c.animate([{ opacity: 0, transform: 'perspective(600px) rotateX(-70deg) translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 820, delay: 380, easing: sp, fill: 'both' });
     setTimeout(() => Y.sound('hover'), 420);
     setTimeout(() => c.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-20px) scale(.97)' }], { duration: 520, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).onfinish = () => c.remove(), 1400); });
+  // 1.1.1: the seal. It stamps down on a spring, the check pops in, one ring ripples out, and the words rise under it
+  at(12100, () => { const c = document.createElement('div'); c.className = 'seal111';
+    c.innerHTML = `<div class="sl"><i class="rip"></i><i class="ring"></i><span class="ck">${Y.ic('check')}</span></div><b>Signed by its developer, <em>notarized by Apple</em></b><small>macOS opens yCleaner without a warning, and the permissions you give it stay given across updates.</small>`;
+    $('#film').appendChild(c); const sl = c.querySelector('.sl');
+    c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: 'forwards' });
+    sl.animate([{ opacity: 0, transform: 'translateY(-46px) scale(1.5) rotate(-14deg)' }, { opacity: 1, transform: 'none' }], { duration: 760, easing: sp, fill: 'both' });
+    c.querySelector('.ck').animate([{ opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'none' }], { duration: 620, delay: 420, easing: sp, fill: 'both' });
+    c.querySelector('.rip').animate([{ opacity: .9, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(2.6)' }], { duration: 1100, delay: 480, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' });
+    for (const [el, d] of [[c.querySelector('b'), 560], [c.querySelector('small'), 760]]) el.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 760, delay: d, easing: calm, fill: 'both' });
+    setTimeout(() => Y.sound('success'), 470);
+    setTimeout(() => c.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-20px) scale(.97)' }], { duration: 520, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).onfinish = () => c.remove(), 2450); });
   // the cards and the promise
-  at(11700, () => { document.querySelectorAll('.card').forEach((c, i) => anim(c, [{ opacity: 0, transform: 'translateY(26px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 760, delay: i * 120 })); anim($('#safe'), [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 700, delay: 300 }); });
-  at(15300, () => { document.querySelectorAll('.card').forEach((c, i) => anim(c, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-16px)' }], { duration: 420, delay: i * 50, easing: 'cubic-bezier(.4,0,.2,1)' })); anim($('#safe'), [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }); });
-  at(15900, () => { $('#cards').classList.add('hidden'); $('#next').classList.remove('hidden'); $('#dots').classList.remove('hidden'); $('#skip').textContent = 'Skip'; showStep(0); });
+  at(15100, () => { document.querySelectorAll('.card').forEach((c, i) => anim(c, [{ opacity: 0, transform: 'translateY(26px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 760, delay: i * 120 })); anim($('#safe'), [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 700, delay: 300 }); });
+  at(18700, () => { document.querySelectorAll('.card').forEach((c, i) => anim(c, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-16px)' }], { duration: 420, delay: i * 50, easing: 'cubic-bezier(.4,0,.2,1)' })); anim($('#safe'), [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }); });
+  at(19300, () => { $('#cards').classList.add('hidden'); $('#next').classList.remove('hidden'); $('#dots').classList.remove('hidden'); $('#skip').textContent = 'Skip'; showStep(0); });
 })();
 window.__intro = { get step() { return step; }, showStep, end };
 })();
