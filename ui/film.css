@@ -63,3 +63,18 @@ html,body{height:100%;margin:0;overflow:hidden;background:transparent;-webkit-us
 .seal111 b em{font-style:italic;color:var(--acc)}
 .seal111 small{display:block;margin:12px auto 0;max-width:520px;font-size:14px;line-height:1.5;opacity:.7}
 @media (prefers-reduced-motion:reduce){.seal111,.seal111 *{opacity:1!important;transform:none!important}}
+/* 1.1.2: within minutes: a clock face whose hand sweeps once, and a miniature window that turns over to its fresh face
+   (transform and opacity only) */
+.min112{position:absolute;left:0;right:0;top:28%;text-align:center;opacity:0;pointer-events:none}
+.min112 .row{display:flex;align-items:center;justify-content:center;gap:26px;margin-bottom:24px}
+.min112 .clk{position:relative;width:58px;height:58px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(242,238,229,.5)}
+.min112 .clk .hand{position:absolute;left:28px;top:9px;width:2px;height:20px;border-radius:1px;background:var(--acc);transform-origin:50% 100%}
+.min112 .clk .pip{position:absolute;left:25px;top:25px;width:8px;height:8px;border-radius:50%;background:#f2eee5}
+.min112 .win{position:relative;width:118px;height:76px;border-radius:9px;background:#1a1916;box-shadow:inset 0 0 0 1px rgba(242,238,229,.16)}
+.min112 .win .bar{position:absolute;left:0;right:0;top:0;height:14px;border-radius:9px 9px 0 0;background:rgba(242,238,229,.08)}
+.min112 .win .ln{position:absolute;left:14px;height:6px;border-radius:3px;background:rgba(242,238,229,.22)}
+.min112 .win .ln.a{top:26px;width:70px}.min112 .win .ln.b{top:40px;width:52px}.min112 .win .ln.c{top:54px;width:84px}
+.min112 .win.fresh .ln.a{background:var(--acc)}
+.min112 b{display:block;font-family:"Instrument Serif",serif;font-weight:400;font-size:44px;line-height:1.1;letter-spacing:-.01em}
+.min112 b em{font-style:italic;color:var(--acc)}
+.min112 small{display:block;margin-top:12px;font:500 13px/1.5 var(--m-font);color:rgba(242,238,229,.7)}

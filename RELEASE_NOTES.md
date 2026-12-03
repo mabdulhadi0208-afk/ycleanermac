@@ -1,3 +1,14 @@
+# yCleaner 1.1.2
+
+Within minutes.
+
+- New screens land within minutes: yCleaner looks for a new interface 5 seconds after it opens, every 10 minutes, and whenever you come back to it (at most every 2 minutes), instead of every few hours
+- Each look is nearly free: yCleaner only asks GitHub whether anything changed, gets an empty answer when nothing did, and downloads only when there is something new
+- The open window now takes a new interface by itself once it has had no input for a minute and nothing is scanning, cleaning or asking, and comes back on the same screen, scrolled where you left it
+- A window you hid or minimized still takes it at once, as before
+- The update card says how long ago a new interface came in and how often yCleaner looks, with a small emerald beat beside it
+- The intro shows a window turning over to its fresh face as a clock hand comes round
+
 # yCleaner 1.1.1
 
 Signed and notarized.

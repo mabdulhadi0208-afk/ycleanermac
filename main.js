@@ -45,7 +45,10 @@ const stats = { ipc: new Map(), stalls: [], current: '' };
 const slowLogged = new Map();
 function noteSlow(name, ms) { const n = Date.now(); if (ms < 100 || n - (slowLogged.get(name) || 0) < 10000) return; slowLogged.set(name, n); log(`lag: ${name} held the main process for ${Math.round(ms)} ms`); }
 function timed(name, fn) { return function (...a) { const t0 = performance.now(), prev = stats.current; stats.current = name; try { return fn.apply(this, a); } finally { const ms = performance.now() - t0; stats.current = prev; const e = stats.ipc.get(name) || { n: 0, total: 0, max: 0 }; e.n++; e.total += ms; e.max = Math.max(e.max, ms); stats.ipc.set(name, e); noteSlow('ipc ' + name, ms); } }; }
-{ const h = ipcMain.handle.bind(ipcMain), o = ipcMain.on.bind(ipcMain); ipcMain.handle = (ch, fn) => h(ch, timed(ch, fn)); ipcMain.on = (ch, fn) => o(ch, timed(ch, fn)); }
+// 1.1.2: work in flight (anything that scans, moves to the Trash, undoes or changes the Mac) holds a live interface reload
+let workInFlight = 0; const WORK_CH = /^(junk:|trash:|lens:scan|items:trash|undo|dupes:scan|tidy:set|desktop:|login:set)/;
+const tracked = (ch, fn) => !WORK_CH.test(ch) ? fn : async function (...a) { workInFlight++; try { return await fn.apply(this, a); } finally { workInFlight--; } };
+{ const h = ipcMain.handle.bind(ipcMain), o = ipcMain.on.bind(ipcMain); ipcMain.handle = (ch, fn) => h(ch, timed(ch, tracked(ch, fn))); ipcMain.on = (ch, fn) => o(ch, timed(ch, fn)); }
 { let last = performance.now(); const t = setInterval(() => { const n = performance.now(), late = n - last - 1000; last = n; if (late > 16) { stats.stalls.push(Math.round(late)); if (stats.stalls.length > 200) stats.stalls.shift(); noteSlow('main event loop (last: ' + (stats.current || 'timer') + ')', late); } }, 1000); t.unref?.(); }
 
 /* ------------------------------------------------------------------ settings */
@@ -220,7 +223,11 @@ function openMain(section) {
   onConsole(mainWin.webContents, 'page');
   mainWin.on('closed', () => { mainWin = null; for (const k of Object.keys(running)) cancelJob(running[k]); });
   mainWin.on('hide', () => setTimeout(() => refreshLive('the window was hidden'), 300)); mainWin.on('minimize', () => setTimeout(() => refreshLive('the window was minimized'), 300));
-  mainWin.webContents.once('did-finish-load', () => { if (!liveStarted) { liveStarted = true; Live && Live.start(8000); } });
+  mainWin.webContents.once('did-finish-load', () => { if (!liveStarted) { liveStarted = true; Live && Live.start(liveEnv('YCL_LIVEUI_FIRST') || undefined); } });
+  // 1.1.2: the last input in this window (any key, click, scroll or pointer move), for the idle reload; and a check when it comes forward
+  lastInput = Date.now(); mainWin.webContents.on('input-event', () => { lastInput = Date.now(); });
+  mainWin.on('focus', () => Live && Live.nudge('the window came forward'));
+  mainWin.on('blur', () => { if (Live && Live.isStale(mainWin)) liveSoon(liveIdle() + 200); });
   return mainWin;
 }
 function filmWindow(file, query) {
@@ -289,12 +296,30 @@ function reminderCheck() {
    the films, the update card). The open window reloads onto it quietly only while it is hidden or minimized and nothing
    is scanning or cleaning; otherwise it waits for its next natural load. A bundle marked bad (the launch guard in
    lib/liveui.js) reloads its windows from the built-in interface at once. */
-let liveStarted = false;
-function reloadPage(w) { if (!w || w.isDestroyed()) return; const u = new URL(w.webContents.getURL()); loadUI(w, path.basename(u.pathname), { query: Object.fromEntries(u.searchParams) }); }
-function refreshLive(why, now) {
-  if (!Live || !mainWin || mainWin.isDestroyed() || !Live.isStale(mainWin)) return;
-  const atRest = (!mainWin.isVisible() || mainWin.isMinimized()) && !Object.keys(running).length;
-  if (now || atRest) { log('live ui: reloading the window', '(' + why + ')'); reloadPage(mainWin); }
+let liveStarted = false, lastInput = 0, liveT = null, liveBusyRun = false;
+// 1.1.2: test overrides for the live UI clocks (dev builds only)
+const liveEnv = (k) => (DEV && process.env[k] ? Number(process.env[k]) : 0);
+const liveIdle = () => liveEnv('YCL_LIVEUI_IDLE') || 60000;   // a visible window with no input this long is at rest
+function liveSoon(ms) { clearTimeout(liveT); liveT = setTimeout(() => { liveT = null; refreshLive('retry'); }, Math.max(50, ms)); liveT.unref?.(); }
+function reloadPage(w, extra) { if (!w || w.isDestroyed()) return; const u = new URL(w.webContents.getURL()); loadUI(w, path.basename(u.pathname), { query: { ...Object.fromEntries(u.searchParams), ...(extra || {}) } }); }
+// the screen the window is on, and how far it is scrolled, so a reload comes back exactly there
+async function pageState(w) {
+  return w.webContents.executeJavaScript(`(() => { const y = window.__ycl; if (!y) return { busy: true }; return { busy: 'busy' in y ? !!y.busy : false, route: y.route || '', y: Math.round(y.scrollY || 0) }; })()`, true).catch(() => ({ busy: true }));
+}
+async function refreshLive(why, now) {
+  if (!Live || !mainWin || mainWin.isDestroyed() || !Live.isStale(mainWin) || liveBusyRun) return;
+  const work = Object.keys(running).length || workInFlight > 0;
+  const atRest = (!mainWin.isVisible() || mainWin.isMinimized()) && !work;
+  liveBusyRun = true;
+  try {
+    const st = await pageState(mainWin);
+    const keep = st.route ? { s: st.route, y: String(st.y || 0), live: '1' } : null;
+    if (now || atRest) { log('live ui: reloading the window', '(' + why + ')'); reloadPage(mainWin, keep); return; }
+    // 1.1.2: a window on screen reloads too, once it has had no input for 60 s and nothing scans, cleans or asks, on the
+    // same screen and scroll, without its entrances (live=1)
+    if (!work && Date.now() - lastInput >= liveIdle() && !st.busy && Live.isStale(mainWin)) { log('live ui: reloading the window (no input for a while, nothing running)'); reloadPage(mainWin, keep); return; }
+    liveSoon(Math.max(liveEnv('YCL_LIVEUI_RETRY') || 5000, Math.min(liveIdle(), lastInput + liveIdle() - Date.now() + 100)));
+  } finally { liveBusyRun = false; }
 }
 function onLiveBad() { for (const w of [mainWin, updWin, wnWin, introWin]) if (w && !w.isDestroyed() && Live.isStale(w)) reloadPage(w); }
 
@@ -343,7 +368,9 @@ else {
     launchGuardStart();
     const liveBase = DEV ? process.env.YCL_LIVEUI_BASE : '';
     Live = LiveUI.create({ app, repo: UIAPI.REPO, bundled: __dirname, uiApi: UIAPI.UI_API, livePaths: UIAPI.LIVE_PATHS, required: UIAPI.REQUIRED, log,
-      network: liveBase ? true : !(TEST || SELFTEST), base: liveBase || undefined, onReady: () => refreshLive('a new interface arrived'), onBad: () => onLiveBad() }).init();
+      network: liveBase ? true : !(TEST || SELFTEST), base: liveBase || undefined, every: liveEnv('YCL_LIVEUI_EVERY') || undefined, nudgeMs: DEV && process.env.YCL_LIVEUI_NUDGE ? Number(process.env.YCL_LIVEUI_NUDGE) : undefined,
+      onReady: () => refreshLive('a new interface arrived'), onBad: () => onLiveBad() }).init();
+    app.on('activate', () => Live && Live.nudge('the app was activated'));
     appMenu(); syncTray(); openMain();
     setTimeout(launchGuardDone, 6000);
     Updater.start({ app, log, broadcast, showCard, hideCard, mod: () => ({ ...S.updater }), applyPatch: (p) => { if (p.modules?.updater) patch({ updater: p.modules.updater }); },
@@ -390,4 +417,4 @@ async function selfTest() {
   try { process.stdout.write(out.join('\n') + '\n' + (fails ? 'SELFTEST FAILED\n' : 'SELFTEST PASS\n')); } catch {}
   saveNow(); app.exit(fails ? 1 : 0);
 }
-module.exports = { _test: { get Live() { return Live; }, refreshLive, get S() { return S; }, get mainWin() { return mainWin; }, HOME, openMain, playIntro, playWhatsNew, showCard, Updater, patch, runJob, T, Tidy, Login, stats, get introWin() { return introWin; }, get wnWin() { return wnWin; } } };
+module.exports = { _test: { get Live() { return Live; }, refreshLive, holdWork: (d) => { workInFlight += d; }, get lastInput() { return lastInput; }, get S() { return S; }, get mainWin() { return mainWin; }, HOME, openMain, playIntro, playWhatsNew, showCard, Updater, patch, runJob, T, Tidy, Login, stats, get introWin() { return introWin; }, get wnWin() { return wnWin; } } };

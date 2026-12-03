@@ -68,3 +68,8 @@ li b{flex:none;width:18px;height:18px;border-radius:50%;background:var(--m-tint)
 @keyframes sealIn{to{opacity:1;transform:none}}
 @keyframes sealChk{to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){li,.card.installing h1{animation:none}.rs i{transition:none}.st.now i,.sp{animation-duration:3s}.seal.show,.seal.show .sr svg{animation:none;opacity:1;transform:none}}
+/* 1.1.2: a live interface came in: a small emerald dot beside the line, which beats once (transform and opacity only) */
+.card.livein #sub{position:relative;padding-left:14px}
+.card.livein #sub::before{content:'';position:absolute;left:0;top:.5em;width:7px;height:7px;border-radius:50%;background:var(--m-acc-ink);animation:livein112 1.1s cubic-bezier(.3,1.5,.5,1) .3s both}
+@keyframes livein112{0%{opacity:0;transform:scale(.2)}55%{opacity:1;transform:scale(1.35)}100%{opacity:1;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.card.livein #sub::before{animation:none}}

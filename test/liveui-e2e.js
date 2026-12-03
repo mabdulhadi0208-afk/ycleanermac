@@ -24,6 +24,7 @@ let serve = {};
 const srv = http.createServer((req, res) => { const m = /\/releases\/download\/ui-live\/(.+)$/.exec(req.url); const b = m && serve[m[1]]; if (!b) { res.writeHead(404); return res.end(); } res.writeHead(200); res.end(b); });
 srv.listen(0, '127.0.0.1');
 process.env.YCL_NO_FILMS = '1';
+process.env.YCL_LIVEUI_RETRY = '250'; process.env.YCL_LIVEUI_NUDGE = '1e9';   // 1.1.2: the idle rule's clocks, shortened below
 
 srv.once('listening', () => {
   process.env.YCL_LIVEUI_BASE = 'http://127.0.0.1:' + srv.address().port;
@@ -57,6 +58,7 @@ srv.once('listening', () => {
       await until(() => js('document.querySelector("#liveOn").click(), true'));
       ok(!!(await until(() => /\/ui\/5\//.test(url()) && Lv.info().live)), 'and live interface updates come back on');
 
+
       // a broken bundle: the window's script and the What's new film throw on load
       const B = bundle(6, { 'ui/app.js': s => 'throw new Error("broken live bundle");\n' + s, 'ui/whatsnew.js': s => 'throw new Error("broken live bundle");\n' + s });
       serve = { 'manifest.json': JSON.stringify(B.manifest), 'ui-6.zip': B.zip };
@@ -71,6 +73,29 @@ srv.once('listening', () => {
       const st = JSON.parse(fs.readFileSync(path.join(Lv.dir, 'live.json'), 'utf8'));
       ok(st.bad.includes(6) && st.active === 0, 'the bad mark is saved for the next launch');
       res = await Lv.check('again'); ok(!res.ok && res.why === 'older', 'the bad bundle is not taken again');
+
+      // 1.1.2: the window on screen moves onto a new interface once it has had no input for 60 s (test: 1.5 s) and nothing
+      // scans, cleans or asks, on the same screen and scroll, without its entrances
+      w.showInactive(); await until(() => js('!!window.__ycl && document.querySelectorAll("nav button").length >= 6'));
+      await js('__ycl.go("tidy"), true'); await wait(300);
+      const S7 = bundle(7, { 'ui/index.html': s => s.replace('<head>', '<head><meta name="live-test" content="7">') });
+      main.holdWork(1);   // a clean is running
+      serve = { 'manifest.json': JSON.stringify(S7.manifest), 'ui-7.zip': S7.zip };
+      res = await Lv.check('test'); ok(res.ok && Lv.info().n === 7 && Lv.isStale(w) && w.isVisible(), 'interface 7 arrives while the window is on screen');
+      process.env.YCL_LIVEUI_IDLE = '1500'; main.refreshLive('test');
+      await wait(2400); ok(!/\/ui\/7\//.test(url()), 'idle, but a clean is running: the window keeps its page');
+      main.holdWork(-1);
+      await js('__ycl.sheet({ title: "Move 3 items to the Trash?", body: "x" }), true'); await wait(200);
+      ok(await js('__ycl.busy') === true, 'the page says it is busy while a sheet asks something');
+      await wait(2000); ok(!/\/ui\/7\//.test(url()), 'nor while a sheet is open');
+      await js('__ycl.closeSheet(false), true');
+      process.env.YCL_LIVEUI_IDLE = '600000'; await wait(800);
+      ok(!/\/ui\/7\//.test(url()), 'nor while it has had input in the last 60 s');
+      const t7 = Date.now(); process.env.YCL_LIVEUI_IDLE = '1500'; main.refreshLive('test');   // (the 10 minute wait just set is a test artifact)
+      ok(!!(await until(() => /\/ui\/7\/ui\/index\.html/.test(url()), 8000)), `with no input for a while and nothing running, it reloads onto interface 7 (${Date.now() - t7} ms)`);
+      ok(/s=tidy/.test(url()) && /live=1/.test(url()) && !!(await until(() => js('__ycl.route === "tidy" && document.querySelector("#p-tidy").classList.contains("on") && !!document.querySelector(\'meta[name="live-test"][content="7"]\')'))), 'on the same screen it was on (Tidy Mac), from the new interface');
+      ok(w.isVisible(), 'the window stayed on screen');
+      process.env.YCL_LIVEUI_IDLE = '';
     } catch (e) { ok(false, 'crashed: ' + (e.stack || e)); }
     srv.close(); try { fs.rmSync(PK, { recursive: true, force: true }); } catch {}
     log(fails ? `liveui-e2e: ${fails} failed` : 'liveui-e2e: all passed');

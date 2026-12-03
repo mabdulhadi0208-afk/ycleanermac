@@ -123,6 +123,44 @@ function bundle(n, change = {}, over = {}) {
   wc.emit('did-fail-load', {}, -6, 'ERR_FILE_NOT_FOUND', '', true); L.load(win, 'x.html', {}); wc.emit('did-fail-load', {}, -6, 'ERR_FILE_NOT_FOUND', '', true);
   ok(L.info().bad.includes(10), 'a window that fails to load twice marks the bundle bad');
 
+  /* ---------------------------------------------------------------- 1.1.2: the cadence and the conditional GET */
+  ok(Live.CHECK_EVERY === 10 * 60 * 1000 && Live.NUDGE_MS === 2 * 60 * 1000 && Live.FIRST_MS === 5000, 'checks 5 s after the window paints, then every 10 minutes, and when it comes forward at most every 2 minutes');
+  ok(/Live\.start\(liveEnv\('YCL_LIVEUI_FIRST'\) \|\| undefined\)/.test(fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8')), 'main starts it with the default first delay (5 s)');
+  // a release CDN that answers If-None-Match, behind a redirect like GitHub's
+  let cdn = { etag: '"e1"', body: '' }; const seen = [];
+  const srv2 = http.createServer((req, res) => {
+    seen.push({ url: req.url, inm: req.headers['if-none-match'] || '', ims: req.headers['if-modified-since'] || '' });
+    if (/\/releases\/download\/ui-live\/manifest\.json$/.test(req.url)) { res.writeHead(302, { Location: '/cdn/manifest.json' }); return res.end(); }
+    if (req.url === '/cdn/manifest.json') {
+      if (req.headers['if-none-match'] === cdn.etag) { res.writeHead(304, { ETag: cdn.etag }); return res.end(); }
+      res.writeHead(200, { ETag: cdn.etag, 'Last-Modified': 'Wed, 02 Dec 2026 14:15:17 GMT' }); return res.end(cdn.body);
+    }
+    const m = /\/releases\/download\/ui-live\/(ui-\d+\.zip)$/.exec(req.url); if (m && cdn.zips[m[1]]) { res.writeHead(200); return res.end(cdn.zips[m[1]]); }
+    res.writeHead(404); res.end();
+  });
+  await new Promise(r => srv2.listen(0, '127.0.0.1', r));
+  const ud2 = path.join(TMP, 'userData2'), app2 = { getPath: () => ud2, getVersion: () => VERSION };
+  const mk2 = (extra = {}) => Live.create({ app: app2, repo: API.REPO, bundled: ROOT, uiApi: API.UI_API, livePaths: API.LIVE_PATHS, required: API.REQUIRED, network: true, base: `http://127.0.0.1:${srv2.address().port}`, ...extra }).init();
+  const E = bundle(11); cdn = { etag: '"e1"', body: JSON.stringify(E.manifest), zips: { 'ui-11.zip': E.zip } };
+  let C2 = mk2(); r = await C2.check('first');
+  ok(r.ok && C2.info().n === 11 && C2.info().zips === 1 && C2.info().manifests === 1, 'the first check downloads the manifest and the zip');
+  r = await C2.check('again'); const last = seen[seen.length - 1];
+  ok(!r.ok && r.why === 'unchanged' && C2.info().notModified === 1 && C2.info().zips === 1 && last.url === '/cdn/manifest.json' && last.inm === '"e1"' && !!last.ims, 'the next check sends If-None-Match and If-Modified-Since through the redirect, gets 304, downloads nothing');
+  ok(mk2().check && (await mk2().check('relaunch')).why === 'unchanged', 'the validators are kept across a relaunch');
+  // a zip that fails to download must be tried again (the validators are only kept once a manifest had its answer)
+  const F = bundle(12); cdn = { etag: '"e2"', body: JSON.stringify(F.manifest), zips: {} };
+  C2 = mk2(); r = await C2.check('broken zip'); ok(!r.ok && /HTTP 404/.test(r.why), 'a new manifest whose zip is missing fails');
+  cdn.zips = { 'ui-12.zip': F.zip }; r = await C2.check('retry'); ok(r.ok && C2.info().n === 12, 'and is fetched in full again next time, not answered 304');
+  // nudge: at most once per throttle window, never while a check runs, never before start
+  let C3 = mk2({ nudgeMs: 60000 }); ok(C3.nudge('early') === null, 'no nudge before the clock has started');
+  C3.start(3600000); ok(C3.nudge('used') !== null && C3.nudge('again') === null, 'a nudge checks, a second one right away does not (a check is running)');
+  await new Promise(res => setTimeout(res, 50)); ok(C3.nudge('soon after') === null && C3.info().nudges === 1, 'nor within 2 minutes of the last answer');
+  C3.stop(); C3 = mk2({ nudgeMs: 0 }); C3.start(3600000); await C3.nudge('a'); await new Promise(res => setTimeout(res, 5)); ok(C3.nudge('b') !== null, 'past the throttle window it checks again'); C3.stop();
+  // the steady clock, shortened
+  const C4 = mk2({ every: 80 }); const k0 = seen.length; C4.start(10); await new Promise(res => setTimeout(res, 420)); C4.stop();
+  ok(seen.length - k0 >= 4 && C4.info().every === 80, `the steady clock keeps asking (${seen.length - k0} requests in 0.4 s at an 80 ms test interval)`);
+  srv2.close();
+
   srv.close(); fs.rmSync(TMP, { recursive: true, force: true });
   console.log(fails ? `liveui: ${fails} failed` : 'liveui: all passed'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.log('FAIL crashed: ' + (e.stack || e)); process.exit(1); });

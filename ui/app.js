@@ -10,7 +10,9 @@ let S = {}, INFO = {}, motionOn = true;
 const reduce = () => !motionOn || matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EASE = SP.easing(SP.SPRINGS.pop, 40), EASE_CALM = SP.easing(SP.SPRINGS.jelly, 40);
 document.documentElement.style.setProperty('--sp', EASE.css);
-const rise = (els, o = {}) => { if (reduce()) return; els.forEach((el, i) => el.animate([{ opacity: 0, transform: `translateY(${o.y || 16}px)` }, { opacity: 1, transform: 'none' }], { duration: o.ms || 640, delay: (o.delay || 0) + i * (o.step || 45), easing: EASE_CALM.css, fill: 'backwards' })); };
+// 1.1.2: a quiet reload onto a new interface (live=1) comes up exactly as the window was: no entrances for its first second
+const QUIET = new URLSearchParams(location.search).get('live') === '1'; let quietBoot = QUIET; if (QUIET) setTimeout(() => { quietBoot = false; }, 1000);
+const rise = (els, o = {}) => { if (reduce() || quietBoot) return; els.forEach((el, i) => el.animate([{ opacity: 0, transform: `translateY(${o.y || 16}px)` }, { opacity: 1, transform: 'none' }], { duration: o.ms || 640, delay: (o.delay || 0) + i * (o.step || 45), easing: EASE_CALM.css, fill: 'backwards' })); };
 const pop = (el, ms = 520) => { if (!reduce()) el.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], { duration: ms, easing: EASE.css, fill: 'backwards' }); };
 
 /* ------------------------------------------------------------------ navigation */
@@ -322,10 +324,17 @@ function paintFoot() { $('#foot').innerHTML = INFO.freedTotal ? `<b>${F.size(INF
 /* ------------------------------------------------------------------ start */
 (async () => {
   [S, INFO] = await Promise.all([api.getSettings(), api.info()]); applyS(); paintFoot();
-  const q = new URLSearchParams(location.search).get('s'); go(q || 'home', true); paintRing();
+  const qs = new URLSearchParams(location.search), q = qs.get('s'); go(q || 'home', true); paintRing();
+  if (QUIET && +qs.get('y') > 0) requestAnimationFrame(() => { $('#main').scrollTop = +qs.get('y'); });
   rise([...$$('#p-' + (q || 'home') + ' .hero > *')], { step: 90, y: 18, ms: 800 });
   fdaBanner(INFO.fda); paintUpdater(await api.updater('state'));
   LIVE = { ...LIVE, ...(await api.liveUI?.().catch(() => null) || {}) }; paintLive();
 })();
-window.__ycl = { go, scanJunk, scanLens, scanDupes, loadTidy, loadLogin, get J() { return J; }, get L() { return L; }, get D() { return D; }, setView: v => { lensView = v; $$('#lView button').forEach(x => x.classList.toggle('sel', x.dataset.v === v)); if (L) paintMap(); }, sheet, closeSheet, toast, clean: () => $('#jClean').click(), ring: ringSp };
+window.__ycl = { get route() { return current; }, get scrollY() { return $('#main').scrollTop; },
+  // 1.1.2: may main reload this window onto a newer interface now? Not while it cleans, a sheet asks something, an Undo
+  // toast is up, text is being typed, or the screen in front shows results that a reload would drop (a scan's list)
+  get busy() { const a = document.activeElement; return !!(cleaning || $('#sheet').classList.contains('on') || ($('#toast').classList.contains('on') && toastFn) ||
+    (a && a !== document.body && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName)) && /^(text|search|)$/.test(a.type || '') && String(a.value || '').length) ||
+    (current === 'smart' && J) || (current === 'lens' && L) || (current === 'dupes' && D)); },
+  go, scanJunk, scanLens, scanDupes, loadTidy, loadLogin, get J() { return J; }, get L() { return L; }, get D() { return D; }, setView: v => { lensView = v; $$('#lView button').forEach(x => x.classList.toggle('sel', x.dataset.v === v)); if (L) paintMap(); }, sheet, closeSheet, toast, clean: () => $('#jClean').click(), ring: ringSp };
 })();

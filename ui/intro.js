@@ -8,6 +8,9 @@
    4c. (1.1.1) Signed: an emerald seal stamps down in the middle of the frame, a check pops inside it and a hairline ring
       ripples out once, under "Signed by its developer, notarized by Apple". macOS opens it without a warning, and
       permissions stay granted across updates.
+   4d. (1.1.2) Within minutes: a small clock face's hand sweeps once, and as it comes round a miniature yCleaner window
+      beside it turns over to its fresh face on the same screen, under "New screens land within minutes". Open windows now
+      take a new interface by themselves once you leave them be.
    5. Three cards: Smart Clean, Space Lens, Tidy Mac, under the promise that everything goes to the Trash first.
    6. The tour: where to start, what is safe, and how everything comes back. Skip or Escape end it at any point.
    Transform and opacity only, springs from ui/spring.js; every animation ends, nothing loops. */
@@ -92,10 +95,21 @@ $('#next').onclick = () => { Y.sound('click'); if (step >= STEPS.length - 1) end
     for (const [el, d] of [[c.querySelector('b'), 560], [c.querySelector('small'), 760]]) el.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 760, delay: d, easing: calm, fill: 'both' });
     setTimeout(() => Y.sound('success'), 470);
     setTimeout(() => c.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-20px) scale(.97)' }], { duration: 520, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).onfinish = () => c.remove(), 2450); });
+  // 1.1.2: within minutes. The clock hand sweeps once; as it comes round, the little window turns over to its fresh face
+  at(15100, () => { const c = document.createElement('div'); c.className = 'min112';
+    c.innerHTML = '<div class="row"><div class="clk"><i class="hand"></i><i class="pip"></i></div><div class="win"><i class="bar"></i><i class="ln a"></i><i class="ln b"></i><i class="ln c"></i></div></div><b>New screens land <em>within minutes</em></b><small>An open window takes a new interface by itself once you leave it be, on the same screen.</small>';
+    $('#film').appendChild(c); c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: 'forwards' });
+    c.querySelector('.row').animate([{ opacity: 0, transform: 'translateY(16px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 700, easing: sp, fill: 'both' });
+    c.querySelector('.hand').animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 900, delay: 350, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'both' });
+    c.querySelector('.win').animate([{ transform: 'perspective(500px) rotateY(0deg)' }, { transform: 'perspective(500px) rotateY(90deg)', offset: .5 }, { transform: 'perspective(500px) rotateY(0deg)' }], { duration: 640, delay: 1150, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
+    setTimeout(() => c.querySelector('.win').classList.add('fresh'), 1470);
+    for (const [el, d] of [[c.querySelector('b'), 500], [c.querySelector('small'), 700]]) el.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 760, delay: d, easing: calm, fill: 'both' });
+    setTimeout(() => Y.sound('hover'), 1200);
+    setTimeout(() => c.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-20px) scale(.97)' }], { duration: 520, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).onfinish = () => c.remove(), 2400); });
   // the cards and the promise
-  at(15100, () => { document.querySelectorAll('.card').forEach((c, i) => anim(c, [{ opacity: 0, transform: 'translateY(26px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 760, delay: i * 120 })); anim($('#safe'), [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 700, delay: 300 }); });
-  at(18700, () => { document.querySelectorAll('.card').forEach((c, i) => anim(c, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-16px)' }], { duration: 420, delay: i * 50, easing: 'cubic-bezier(.4,0,.2,1)' })); anim($('#safe'), [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }); });
-  at(19300, () => { $('#cards').classList.add('hidden'); $('#next').classList.remove('hidden'); $('#dots').classList.remove('hidden'); $('#skip').textContent = 'Skip'; showStep(0); });
+  at(17900, () => { document.querySelectorAll('.card').forEach((c, i) => anim(c, [{ opacity: 0, transform: 'translateY(26px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 760, delay: i * 120 })); anim($('#safe'), [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 700, delay: 300 }); });
+  at(21500, () => { document.querySelectorAll('.card').forEach((c, i) => anim(c, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-16px)' }], { duration: 420, delay: i * 50, easing: 'cubic-bezier(.4,0,.2,1)' })); anim($('#safe'), [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }); });
+  at(22100, () => { $('#cards').classList.add('hidden'); $('#next').classList.remove('hidden'); $('#dots').classList.remove('hidden'); $('#skip').textContent = 'Skip'; showStep(0); });
 })();
 window.__intro = { get step() { return step; }, showStep, end };
 })();

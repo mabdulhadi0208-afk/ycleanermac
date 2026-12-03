@@ -3,6 +3,8 @@
    three-beat track (Save, Swap, Back) that fills as each beat happens, and the "What is new" lines rise in one after
    another. Real download numbers, Reconnecting when GitHub stalls, a plain error with Try again (it resumes) and
    Download in browser, never an endless spinner, and a restart that says what it does.
+   1.1.2 adds: up to date on a live interface, the card says how long ago it came in and how often yCleaner looks, with
+   a small emerald dot that beats once beside the line.
    1.1.1 adds: the signature seal at the foot of the rail ("Signed", "Nauman Munir, notarized by Apple"), read from the
    copy's own signature, and the welcome after an update says once that permissions now stay granted.
    1.1 adds: up to date, the card also says when a newer interface came in on its own since this release (live UI
@@ -36,7 +38,10 @@ function paint(u) {
     error: dlErr ? ['Update paused', `<em>${E(L)}</em> did not finish`, ''] : U.errorKind === 'check' ? ['Update paused', 'Could not check', ''] : ['Update paused', 'Not this time', ''],
     uptodate: ['All good', 'yCleaner is up to date', ''], updated: ['You are on the new version', `Welcome to yCleaner <em>${E(C)}</em>`, 'Here is what changed.'] }[st] || ['Software update', 'Update yCleaner', ''];
   $('#eye').textContent = T[0]; $('#title').innerHTML = T[1]; $('#sub').textContent = T[2]; $('#sub').style.display = T[2] ? '' : 'none';
-  if (st === 'uptodate' && LIVE.live) { $('#sub').textContent = `Interface ${LIVE.n} came in on its own since this release. Small fixes to these screens keep arriving without a restart.`; $('#sub').style.display = ''; if (!paint.liveSaid && !RM) { paint.liveSaid = true; $('#sub').animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: 160, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }); } }
+  // 1.1.2: and when, and how soon the next one would land (yCleaner looks every 10 minutes and swaps the window while you leave it be)
+  if (st === 'uptodate' && LIVE.live) { const m = LIVE.at ? Math.round((Date.now() - LIVE.at) / 60000) : -1, when = m < 0 ? 'since this release' : m < 1 ? 'just now' : m === 1 ? 'a minute ago' : m < 60 ? `${m} minutes ago` : m < 1440 ? `${Math.round(m / 60)} hours ago` : 'since this release';
+    $('#card').classList.add('livein');
+    $('#sub').textContent = `Interface ${LIVE.n} came in on its own ${when}. yCleaner looks for new screens every ${Math.round((LIVE.every || 600000) / 60000)} minutes and swaps them in while you leave it be, with no restart.`; $('#sub').style.display = ''; if (!paint.liveSaid && !RM) { paint.liveSaid = true; $('#sub').animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: 160, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }); } }
   if (recon) { $('#eye').textContent = 'Reconnecting'; $('#sub').textContent = 'GitHub stopped sending for a moment. yCleaner picks up where it left off.'; $('#sub').style.display = ''; }
   const flow = (['available', 'downloading', 'unpacking', 'ready', 'installing'].includes(st) || dlErr) && L && L !== C;
   $('#tube').style.display = flow ? '' : 'none'; $('#steps').style.display = flow && st !== 'available' ? '' : 'none'; $('#from').textContent = C; $('#to').textContent = L;

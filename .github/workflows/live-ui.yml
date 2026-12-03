@@ -1,7 +1,10 @@
 name: Live UI
 # Live UI updates (lib/liveui.js): a push to main that changes only the interface (ui/, fonts/, build/icon.png) packs it as
 # ui-<n>.zip plus manifest.json (n = this workflow's run number, sha256, minShell = UI_API from lib/uiapi.js, appVersion,
-# the file list) and publishes both on the rolling prerelease `ui-live`. Apps on that release pick it up within 4 hours.
+# the file list) and publishes both on the rolling prerelease `ui-live`. Apps ask every 10 minutes (and when used), so
+# they pick it up within minutes. 1.1.2: built for speed: a depth-1 checkout plus the one release tag the base check
+# needs, the runner's own Node (no setup-node, no npm install), and only the live UI tests and a syntax check of every
+# interface script before publishing (a bundle that still breaks is caught on the Mac by the launch guard).
 # The prerelease is never marked Latest: the app updater reads releases/latest. Full releases stay in build.yml.
 on:
   push:
@@ -20,15 +23,20 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - name: Unit tests for live UI (manifests, zip, a fake ui-live release)
-        run: node test/liveui.js
+          fetch-depth: 1
+      - name: The release tag the base check compares against (only that commit, no history)
+        run: |
+          V=$(node -p "require('./package.json').version")
+          git fetch -q --depth=1 --no-tags origin "refs/tags/v$V:refs/tags/v$V" || echo "v$V is not released yet"
+      - name: Live UI tests (manifests, zip, conditional GET, a fake ui-live release) and a syntax check of the interface
+        run: |
+          node --version
+          node test/liveui.js
+          find ui -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Pack the interface (only if everything since the release users run is interface)
         id: pack
         run: |
@@ -51,13 +59,15 @@ jobs:
         run: |
           set -e
           R="$GITHUB_REPOSITORY"; N="$GITHUB_RUN_NUMBER"
-          if ! gh api "repos/$R/releases/tags/ui-live" >/dev/null 2>&1; then
+          # the zip first, then the manifest that points at it, so a manifest never names a zip that is not there yet
+          # (the release is made only the first time, when the upload finds none)
+          gh release upload ui-live "out/ui-$N.zip" --repo "$R" --clobber || {
             gh release create ui-live --repo "$R" --prerelease --latest=false --target "$GITHUB_SHA" --title "Live interface" \
               --notes "Interface bundles for live UI updates. The app downloads these on its own; this is not an app release."
-          fi
-          # the zip first, then the manifest that points at it, so a manifest never names a zip that is not there yet
-          gh release upload ui-live "out/ui-$N.zip" --repo "$R" --clobber
+            gh release upload ui-live "out/ui-$N.zip" --repo "$R" --clobber
+          }
           gh release upload ui-live out/manifest.json --repo "$R" --clobber
+          T0=$(git log -1 --format=%ct); echo "::notice::Published $(( $(date +%s) - T0 )) s after the commit"
           gh release edit ui-live --repo "$R" --prerelease --latest=false
           # keep the three newest zips
           gh api "repos/$R/releases/tags/ui-live" --jq '.assets[] | select(.name | test("^ui-[0-9]+\\.zip$")) | .name' \
@@ -69,9 +79,9 @@ jobs:
         run: |
           set -e
           R="$GITHUB_REPOSITORY"; N="$GITHUB_RUN_NUMBER"
-          for i in $(seq 1 10); do
+          for i in $(seq 1 30); do
             curl -sfL -o got.json "https://github.com/$R/releases/download/ui-live/manifest.json" && node -e "process.exit(require('./got.json').n === $N ? 0 : 1)" && break
-            sleep 6
+            sleep 2
           done
           node -e "const m = require('./got.json'); if (m.n !== $N) { console.log('::error::manifest.json says n ' + m.n + ', not $N'); process.exit(1); } console.log('ui-live manifest n', m.n, 'minShell', m.minShell, 'for', m.appVersion)"
           curl -sfL -o got.zip "https://github.com/$R/releases/download/ui-live/ui-$N.zip"
